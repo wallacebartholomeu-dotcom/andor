@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# ANDOR — Idle RAM Budget Auditor (Target: < 200 MB RSS for the full ANDOR desktop layer)
+# ANDOR — Idle RAM Budget Auditor
+# Reports both PSS (Proportional Set Size = real physical memory footprint) and RSS.
+# Budget target: < 200 MB PSS for the full ANDOR graphical layer (excluding user apps).
 
 set -euo pipefail
 
 BUDGET_MB="${ANDOR_RAM_BUDGET_MB:-200}"
 
-# Processes belonging to the ANDOR graphical layer (excluding user apps like IDE/browser)
 readonly LAYER_PATTERNS=(
   "Hyprland"
   "start-hyprland"
@@ -42,29 +43,50 @@ for line in out.splitlines():
     if len(parts) < 3:
         continue
     pid, rss_kb, comm = parts[0], int(parts[1]), parts[2]
-    if pid == my_pid:
+    if pid == my_pid or comm in ("sh", "bash", "ps"):
         continue
     args = parts[3] if len(parts) > 3 else comm
     matched = (
         comm in patterns
-        or any(p in args for p in ("andor-daemon", "andor_daemon", "polkit-mate-authentication-agent-1", "xdg-desktop-portal"))
+        or any(
+            p in args
+            for p in (
+                "andor-daemon",
+                "andor_daemon",
+                "polkit-mate-authentication-agent-1",
+                "xdg-desktop-portal",
+            )
+        )
     )
-    if matched and "check-ram.sh" not in args:
-        rows.append((rss_kb / 1024.0, pid, comm, args))
+    if not matched or "check-ram.sh" in args:
+        continue
+
+    pss_kb = rss_kb
+    try:
+        with open(f"/proc/{pid}/smaps_rollup", "r", encoding="utf-8") as f:
+            for sline in f:
+                if sline.startswith("Pss:"):
+                    pss_kb = int(sline.split()[1])
+                    break
+    except OSError:
+        pass
+
+    rows.append((pss_kb / 1024.0, rss_kb / 1024.0, pid, comm))
 
 rows.sort(reverse=True)
-total_mb = sum(r[0] for r in rows)
+total_pss = sum(r[0] for r in rows)
+total_rss = sum(r[1] for r in rows)
 
-print("=== ANDOR Layer RAM Audit (RSS) ===")
+print("=== ANDOR Layer RAM Audit (PSS = real shared-adjusted / RSS = raw) ===")
 if not rows:
     print("No ANDOR layer processes currently running for this user.")
 else:
-    print(f"{'PID':>7}  {'RSS (MB)':>9}  {'PROCESS'}")
-    for mb, pid, comm, _ in rows:
-        print(f"{pid:>7}  {mb:>9.2f}  {comm}")
+    print(f"{'PID':>7}  {'PSS (MB)':>9}  {'RSS (MB)':>9}  {'PROCESS'}")
+    for pss, rss, pid, comm in rows:
+        print(f"{pid:>7}  {pss:>9.2f}  {rss:>9.2f}  {comm}")
 
-print("-" * 40)
-status = "PASS" if total_mb < budget_mb else "OVER BUDGET"
-print(f"TOTAL: {total_mb:.2f} MB / {budget_mb:.0f} MB  [{status}]")
-sys.exit(0 if total_mb < budget_mb else 1)
+print("-" * 54)
+status = "PASS" if total_pss < budget_mb else "OVER BUDGET"
+print(f"TOTAL PSS: {total_pss:.2f} MB / {budget_mb:.0f} MB  [{status}]  (raw RSS: {total_rss:.2f} MB)")
+sys.exit(0 if total_pss < budget_mb else 1)
 PY
