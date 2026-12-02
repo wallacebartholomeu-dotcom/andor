@@ -1,0 +1,22 @@
+# Machine-specific / runtime configs (never versioned)
+monitors.local.conf
+*.local.conf
+*.bak
+*.backup-*
+*.log
+*.sock
+*.pid
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.pytest_cache/
+
+# Editor / OS
+.DS_Store
+*~
+*.swp
+.idea/
+.vscode/
