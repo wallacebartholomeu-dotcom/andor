@@ -130,7 +130,7 @@ mask_conflicting_user_units() {
 }
 
 setup_user_configs() {
-  run_cmd mkdir -p "${HOME}/.config/andor" "${HOME}/.local/state/andor" "${HOME}/.config/xdg-desktop-portal"
+  run_cmd mkdir -p "${HOME}/.config/andor" "${HOME}/.local/state/andor" "${HOME}/.local/bin" "${HOME}/.config/xdg-desktop-portal"
 
   link_with_backup "${REPO_ROOT}/config/hypr" "${HOME}/.config/andor/hypr"
   link_with_backup "${REPO_ROOT}/config/xdg-desktop-portal/hyprland-portals.conf" \
@@ -138,6 +138,8 @@ setup_user_configs() {
   link_with_backup "${REPO_ROOT}/config/fuzzel/fuzzel.ini" "${HOME}/.config/fuzzel/fuzzel.ini"
   link_with_backup "${REPO_ROOT}/config/foot/foot.ini" "${HOME}/.config/foot/foot.ini"
   link_with_backup "${REPO_ROOT}/config/mako/config" "${HOME}/.config/mako/config"
+  link_with_backup "${REPO_ROOT}/daemon/bin/andor-daemon" "${HOME}/.local/bin/andor-daemon"
+  link_with_backup "${REPO_ROOT}/daemon/bin/andor-ctl" "${HOME}/.local/bin/andor-ctl"
 
   local profile_file="${HOME}/.config/andor/profile"
   if [[ -n "$PROFILE" ]]; then

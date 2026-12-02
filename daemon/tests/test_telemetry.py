@@ -1,0 +1,54 @@
+"""Unit tests for lightweight /proc telemetry parsers and Local+Zulu clock."""
+
+from __future__ import annotations
+
+from datetime import datetime, timedelta, timezone
+import unittest
+
+from andor_daemon.telemetry import (
+    format_rate,
+    parse_proc_meminfo,
+    parse_proc_net_dev,
+    parse_proc_stat_cpu,
+    read_clock,
+)
+
+
+class TestTelemetryParsers(unittest.TestCase):
+    def test_parse_proc_net_dev_excludes_loopback(self) -> None:
+        sample = (
+            "Inter-|   Receive                                                |  Transmit\n"
+            " face |bytes    packets errs drop fifo frame compressed multicast|bytes    packets\n"
+            "    lo: 1000 10 0 0 0 0 0 0 1000 10\n"
+            "  eno1: 50000 50 0 0 0 0 0 0 12000 20\n"
+        )
+        parsed = parse_proc_net_dev(sample)
+        self.assertNotIn("lo", parsed)
+        self.assertEqual(parsed["eno1"], (50000, 12000))
+
+    def test_parse_proc_stat_cpu(self) -> None:
+        sample = "cpu  100 10 50 800 40 0 0 0 0 0\ncpu0 50 5 25 400 20 0 0 0 0 0\n"
+        idle, total = parse_proc_stat_cpu(sample)
+        self.assertEqual(idle, 840)
+        self.assertEqual(total, 1000)
+
+    def test_parse_proc_meminfo(self) -> None:
+        sample = "MemTotal:       8388608 kB\nMemFree:        1048576 kB\nMemAvailable:   4194304 kB\n"
+        mem = parse_proc_meminfo(sample)
+        self.assertEqual(mem["total_gb"], 8.0)
+        self.assertEqual(mem["used_gb"], 4.0)
+        self.assertEqual(mem["used_pct"], 50.0)
+
+    def test_format_rate_and_zulu_clock(self) -> None:
+        self.assertEqual(format_rate(512), "512B")
+        self.assertEqual(format_rate(2048), "2K")
+        self.assertEqual(format_rate(2.5 * 1024 * 1024), "2.5M")
+
+        brt = timezone(timedelta(hours=-3))
+        dt = datetime(2026, 12, 2, 10, 15, 30, tzinfo=brt)
+        clk = read_clock(dt)
+        self.assertEqual(clk["zulu"], "13:15Z")
+
+
+if __name__ == "__main__":
+    unittest.main()

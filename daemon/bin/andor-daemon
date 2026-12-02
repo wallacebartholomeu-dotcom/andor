@@ -1,0 +1,14 @@
+#!/usr/bin/env python3
+"""Entrypoint for andor-daemon."""
+
+from pathlib import Path
+import sys
+
+DAEMON_ROOT = Path(__file__).resolve().parent.parent
+if str(DAEMON_ROOT) not in sys.path:
+    sys.path.insert(0, str(DAEMON_ROOT))
+
+from andor_daemon.daemon import main
+
+if __name__ == "__main__":
+    main()

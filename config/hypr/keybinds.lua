@@ -26,10 +26,16 @@ hl.bind(mod .. " + SHIFT + right", hl.dsp.window.swap({ direction = "right" }))
 hl.bind(mod .. " + SHIFT + up",    hl.dsp.window.swap({ direction = "up" }))
 hl.bind(mod .. " + SHIFT + down",  hl.dsp.window.swap({ direction = "down" }))
 
--- Workspaces 1..9
+-- Bridge Modes & HOLOTABLE LOCK (via andor-ctl -> andor-daemon)
+hl.bind(mod .. " + F1", hl.dsp.exec_cmd("andor-ctl mode radar"))
+hl.bind(mod .. " + F2", hl.dsp.exec_cmd("andor-ctl mode web"))
+hl.bind(mod .. " + F3", hl.dsp.exec_cmd("andor-ctl mode intel"))
+hl.bind(mod .. " + T",  hl.dsp.exec_cmd("andor-ctl lock toggle"))
+
+-- Workspaces 1..9 (routed via andor-ctl to enforce HOLOTABLE LOCK; falls back to hyprctl if daemon is down)
 for i = 1, 9 do
-    hl.bind(mod .. " + " .. i,           hl.dsp.focus({ workspace = i }))
-    hl.bind(mod .. " + SHIFT + " .. i,   hl.dsp.window.move({ workspace = i }))
+    hl.bind(mod .. " + " .. i,         hl.dsp.exec_cmd("andor-ctl ws " .. i))
+    hl.bind(mod .. " + SHIFT + " .. i, hl.dsp.exec_cmd("andor-ctl move-ws " .. i))
 end
 
 -- Mouse move / resize
