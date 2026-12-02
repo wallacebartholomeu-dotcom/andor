@@ -123,19 +123,20 @@ ppa_is_configured() {
 }
 
 configure_repositories() {
-  if [[ "${OS_CODENAME}" == "noble" ]]; then
+  if [[ "${OS_CODENAME}" == "noble" || "${OS_CODENAME}" == "resolute" ]]; then
+    if [[ "${OS_CODENAME}" == "resolute" ]]; then
+      if ! grep -Rqs 'universe' /etc/apt/sources.list /etc/apt/sources.list.d/ 2>/dev/null; then
+        run_cmd sudo add-apt-repository -y universe
+      fi
+    fi
+
     if ppa_is_configured "cppiber/hyprland"; then
-      log "PPA ppa:cppiber/hyprland already configured."
+      log "PPA ppa:cppiber/hyprland already configured (ensures Hyprland 0.57+ Lua parity)."
     else
-      log "Ubuntu 24.04 (noble): enabling ppa:cppiber/hyprland for Hyprland packages."
+      log "Ubuntu ${OS_VERSION} (${OS_CODENAME}): enabling ppa:cppiber/hyprland for Hyprland 0.57+ Lua parity."
       run_cmd sudo apt-get update
       run_cmd sudo apt-get install -y --no-install-recommends software-properties-common
       run_cmd sudo add-apt-repository -y ppa:cppiber/hyprland
-    fi
-  elif [[ "${OS_CODENAME}" == "resolute" ]]; then
-    log "Ubuntu 26.04 (resolute): using official Ubuntu universe repository (no external PPA)."
-    if ! grep -Rqs 'universe' /etc/apt/sources.list /etc/apt/sources.list.d/ 2>/dev/null; then
-      run_cmd sudo add-apt-repository -y universe
     fi
   fi
 }
@@ -239,8 +240,18 @@ verify_binaries() {
   local bins=(waybar fuzzel foot mako)
   for b in "${bins[@]}"; do
     if command -v "$b" >/dev/null 2>&1; then
-      local ver
-      ver="$("$b" --version 2>&1 | head -n 1 || true)"
+      local ver=""
+      case "$b" in
+        waybar)
+          ver="$(waybar -v 2>&1 | grep -i 'waybar' | tail -n 1 || true)"
+          ;;
+        mako)
+          ver="mako-notifier $(dpkg-query -W -f='${Version}' mako-notifier 2>/dev/null || echo 'installed')"
+          ;;
+        *)
+          ver="$("$b" --version 2>&1 | head -n 1 || true)"
+          ;;
+      esac
       printf '  - %-10s %s\n' "$b" "${ver}"
     else
       warn "Binary not found in PATH: $b"
