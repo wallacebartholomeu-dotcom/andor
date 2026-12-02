@@ -101,7 +101,8 @@ for mode in radar web intel; do
 import json, sys
 r = json.load(sys.stdin)
 assert r["ok"] is True, r
-print(f"[ANDOR][PASS] Mode switched: {r[\"status\"][\"mode_label\"]} ({r[\"status\"][\"color_hex\"]})")
+st = r["status"]
+print("[ANDOR][PASS] Mode switched: {} ({})".format(st["mode_label"], st["color_hex"]))
 '
 done
 
