@@ -11,6 +11,7 @@ import signal
 from typing import Any
 
 from .hypr_ipc import HyprIPC, HyprIPCError
+from .hud import NEXT_MODE
 from .modes import (
     DEFAULT_MODE_ID,
     HOLO_WS_RANGE,
@@ -166,8 +167,10 @@ class AndorDaemon:
 
     async def apply_mode(self, mode_id: str, force_holo: bool = False) -> dict[str, Any]:
         mode_key = mode_id.lower().strip()
+        if mode_key == "cycle":
+            mode_key = NEXT_MODE.get(self.mode_id, DEFAULT_MODE_ID)
         if mode_key not in MODES:
-            return {"ok": False, "error": f"Unknown mode '{mode_id}'. Valid: {', '.join(MODES)}"}
+            return {"ok": False, "error": f"Unknown mode '{mode_id}'. Valid: {', '.join(MODES)}, cycle"}
 
         mode = MODES[mode_key]
         self.mode_id = mode.id

@@ -138,8 +138,13 @@ setup_user_configs() {
   link_with_backup "${REPO_ROOT}/config/fuzzel/fuzzel.ini" "${HOME}/.config/fuzzel/fuzzel.ini"
   link_with_backup "${REPO_ROOT}/config/foot/foot.ini" "${HOME}/.config/foot/foot.ini"
   link_with_backup "${REPO_ROOT}/config/mako/config" "${HOME}/.config/mako/config"
+  link_with_backup "${REPO_ROOT}/config/waybar/config.jsonc" "${HOME}/.config/waybar/config.jsonc"
+  link_with_backup "${REPO_ROOT}/config/waybar/style.css" "${HOME}/.config/waybar/style.css"
   link_with_backup "${REPO_ROOT}/daemon/bin/andor-daemon" "${HOME}/.local/bin/andor-daemon"
   link_with_backup "${REPO_ROOT}/daemon/bin/andor-ctl" "${HOME}/.local/bin/andor-ctl"
+  link_with_backup "${REPO_ROOT}/scripts/andor-hud" "${HOME}/.local/bin/andor-hud"
+  link_with_backup "${REPO_ROOT}/scripts/andor-reload" "${HOME}/.local/bin/andor-reload"
+  link_with_backup "${REPO_ROOT}/scripts/check-ram.sh" "${HOME}/.local/bin/andor-check-ram"
 
   local profile_file="${HOME}/.config/andor/profile"
   if [[ -n "$PROFILE" ]]; then

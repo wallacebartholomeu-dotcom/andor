@@ -1,0 +1,77 @@
+{
+  "layer": "top",
+  "position": "top",
+  "height": 25,
+  "spacing": 4,
+  "exclusive": true,
+  "passthrough": false,
+
+  "modules-left": [
+    "custom/mode",
+    "custom/hololock",
+    "custom/monitors",
+    "hyprland/workspaces"
+  ],
+  "modules-center": [],
+  "modules-right": [
+    "custom/net",
+    "custom/sys",
+    "custom/cups",
+    "custom/clock"
+  ],
+
+  "custom/mode": {
+    "exec": "andor-ctl hud mode",
+    "return-type": "json",
+    "interval": 10,
+    "signal": 8,
+    "on-click": "andor-ctl mode cycle",
+    "on-click-right": "andor-ctl lock toggle"
+  },
+
+  "custom/hololock": {
+    "exec": "andor-ctl hud lock",
+    "return-type": "json",
+    "interval": 10,
+    "signal": 8,
+    "on-click": "andor-ctl lock toggle"
+  },
+
+  "custom/monitors": {
+    "exec": "andor-ctl hud monitors",
+    "return-type": "json",
+    "interval": 5,
+    "signal": 8
+  },
+
+  "hyprland/workspaces": {
+    "format": "{id}",
+    "on-click": "activate",
+    "all-outputs": false,
+    "sort-by-number": true
+  },
+
+  "custom/net": {
+    "exec": "andor-ctl hud net",
+    "return-type": "json",
+    "interval": 2
+  },
+
+  "custom/sys": {
+    "exec": "andor-ctl hud sys",
+    "return-type": "json",
+    "interval": 3
+  },
+
+  "custom/cups": {
+    "exec": "andor-ctl hud cups",
+    "return-type": "json",
+    "interval": 5
+  },
+
+  "custom/clock": {
+    "exec": "andor-ctl hud clock",
+    "return-type": "json",
+    "interval": 5
+  }
+}

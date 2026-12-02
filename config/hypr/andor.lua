@@ -18,6 +18,11 @@ hl.env("ELECTRON_OZONE_PLATFORM_HINT", "auto")
 hl.env("XCURSOR_SIZE", "24")
 hl.env("HYPRCURSOR_SIZE", "24")
 
+-- Clear Lua module cache so `hyprctl reload` always re-reads updated files
+for _, modname in ipairs({ "appearance", "keybinds", "rules", "profiles.laptop-dev", "profiles.bridge-3mon" }) do
+    package.loaded[modname] = nil
+end
+
 -- Load modular configuration
 require("appearance")
 require("keybinds")
@@ -55,5 +60,5 @@ hl.on("hyprland.start", function()
     hl.exec_cmd("/usr/libexec/polkit-mate-authentication-agent-1")
     hl.exec_cmd("wl-paste --type text --watch cliphist store")
     hl.exec_cmd("wl-paste --type image --watch cliphist store")
-    hl.exec_cmd("andor-daemon")
+    hl.exec_cmd("sh -c 'andor-daemon & sleep 0.25 && andor-hud'")
 end)

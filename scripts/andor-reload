@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# ANDOR — Hot Reload Helper (Super + Shift + R)
+# Reloads Hyprland Lua config, ensures andor-daemon is running, and refreshes andor-hud.
+
+set -euo pipefail
+
+export PATH="${HOME}/.local/bin:${PATH}"
+
+hyprctl reload >/dev/null 2>&1 || true
+
+if ! pgrep -u "$(id -u)" -f "andor-daemon" >/dev/null 2>&1; then
+  nohup andor-daemon >/dev/null 2>&1 &
+  sleep 0.2
+else
+  andor-ctl reload-roles >/dev/null 2>&1 || true
+fi
+
+nohup andor-hud >/dev/null 2>&1 &
+
+notify-send -u low -t 1800 "ANDOR" "Configuration & HUD reloaded" 2>/dev/null || true
