@@ -3,8 +3,9 @@
 local mod = "SUPER"
 
 -- Core applications
-hl.bind(mod .. " + Return", hl.dsp.exec_cmd("foot"))
-hl.bind(mod .. " + Space",  hl.dsp.exec_cmd("fuzzel"))
+hl.bind(mod .. " + Return",    hl.dsp.exec_cmd("foot"))
+hl.bind(mod .. " + Space",     hl.dsp.exec_cmd("fuzzel"))
+hl.bind(mod .. " + SHIFT + V", hl.dsp.exec_cmd("sh -c 'cliphist list | fuzzel --dmenu --prompt \"CLIP > \" | cliphist decode | wl-copy'"))
 
 -- Window management
 hl.bind(mod .. " + Q", hl.dsp.window.close())

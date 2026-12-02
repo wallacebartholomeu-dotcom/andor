@@ -1,0 +1,28 @@
+# ANDOR — Tactical Notifications (Mako 1.8+)
+# Visual Identity: Andor / Rogue One
+
+font=JetBrains Mono 9
+background-color=#151A23
+text-color=#E6EDF3
+border-color=#06B6D4
+border-size=2
+border-radius=2
+padding=10,12
+margin=12
+width=340
+height=120
+default-timeout=5000
+ignore-timeout=0
+anchor=top-right
+layer=overlay
+max-visible=4
+icons=0
+markup=1
+
+[urgency=low]
+border-color=#263042
+default-timeout=3000
+
+[urgency=high]
+border-color=#D9383A
+default-timeout=0

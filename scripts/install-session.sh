@@ -11,6 +11,7 @@ REPO_ROOT="$(cd -- "${SCRIPT_DIR}/.." && pwd)"
 TIMESTAMP="$(date +%Y%m%d-%H%M%S)"
 
 DRY_RUN=false
+USER_ONLY=false
 PROFILE=""
 
 readonly MASKED_USER_UNITS=(
@@ -28,6 +29,7 @@ Installs the additive ANDOR Wayland session (GDM3) and links user configs safely
 
 Options:
   --dry-run             Show planned actions without modifying user or system files
+  --user-only           Only apply user-scope masks and config symlinks (no sudo)
   --profile <name>      Set active profile in ~/.config/andor/profile (default: laptop-dev if unset)
   -h, --help            Show this help message
 EOF
@@ -50,6 +52,10 @@ parse_args() {
     case "$1" in
       --dry-run)
         DRY_RUN=true
+        shift
+        ;;
+      --user-only)
+        USER_ONLY=true
         shift
         ;;
       --profile)
@@ -129,6 +135,9 @@ setup_user_configs() {
   link_with_backup "${REPO_ROOT}/config/hypr" "${HOME}/.config/andor/hypr"
   link_with_backup "${REPO_ROOT}/config/xdg-desktop-portal/hyprland-portals.conf" \
                    "${HOME}/.config/xdg-desktop-portal/hyprland-portals.conf"
+  link_with_backup "${REPO_ROOT}/config/fuzzel/fuzzel.ini" "${HOME}/.config/fuzzel/fuzzel.ini"
+  link_with_backup "${REPO_ROOT}/config/foot/foot.ini" "${HOME}/.config/foot/foot.ini"
+  link_with_backup "${REPO_ROOT}/config/mako/config" "${HOME}/.config/mako/config"
 
   local profile_file="${HOME}/.config/andor/profile"
   if [[ -n "$PROFILE" ]]; then
@@ -192,10 +201,14 @@ main() {
   parse_args "$@"
   check_not_root
 
-  log "Repo root: ${REPO_ROOT} (dry-run=${DRY_RUN})"
+  log "Repo root: ${REPO_ROOT} (dry-run=${DRY_RUN}, user-only=${USER_ONLY})"
   mask_conflicting_user_units
   setup_user_configs
-  install_system_session
+  if [[ "$USER_ONLY" == false ]]; then
+    install_system_session
+  else
+    log "Skipping system session installation (--user-only)."
+  fi
   verify_config_and_gnome
 
   log "Session setup complete. Select 'ANDOR' on the GDM3 login screen."
