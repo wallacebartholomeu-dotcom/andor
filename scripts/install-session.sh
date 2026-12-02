@@ -182,6 +182,10 @@ verify_config_and_gnome() {
       warn "Expected GNOME session not found: $f"
     fi
   done
+
+  if [[ -r /etc/gdm3/custom.conf ]] && grep -Eq '^[[:space:]]*WaylandEnable[[:space:]]*=[[:space:]]*false' /etc/gdm3/custom.conf; then
+    warn "GDM3 has 'WaylandEnable=false' in /etc/gdm3/custom.conf — Wayland sessions (including ANDOR) will be hidden until WaylandEnable is commented out or set to true and gdm3 is restarted."
+  fi
 }
 
 main() {
