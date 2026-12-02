@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=ANDOR
+Comment=ANDOR — Agentic Native Desktop for Operations & Radar (Hyprland/Wayland)
+Exec=/usr/local/bin/andor-session
+Type=Application
+DesktopNames=Hyprland
+Keywords=andor;hyprland;wayland;tiling;

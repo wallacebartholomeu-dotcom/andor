@@ -43,7 +43,9 @@
 | Notificações / Captura / Auth | `mako-notifier`, `grim`, `slurp`, `wl-clipboard`, `cliphist`, `mate-polkit` | APT oficial | APT oficial | Conjunto mínimo Wayland sem dependências de DE pesadas. |
 | Tipografia | `fonts-jetbrains-mono`, `fonts-ibm-plex` | APT oficial | APT oficial | Monospace tática nítida com `tabular-nums` para telemetria e relógio Zulu. |
 
-> **Atenção de Portabilidade (Delta de Versão Hyprland):** A versão do Hyprland no PPA de `noble` pode diferir da `0.53.x` do `resolute` (especialmente na sintaxe de `windowrule`/`windowrulev2` e `layerrule`). O `scripts/install.sh` e os templates de config devem detectar a versão via `hyprland --version` e manter a sintaxe compatível ou selecionar o snippet adequado.
+> **Decisão Confirmada (Hyprland `0.57.2` — Config Lua Nativa):** O PPA `ppa:cppiber/hyprland` (com suporte oficial a `noble` 24.04 e `resolute` 26.04) entrega **Hyprland `0.57.2`**, cujo motor de configuração é nativamente **Lua** (`config/hypr/andor.lua`, validável offline via `Hyprland --verify-config -c FILE`), além de `waybar 0.16.0`, `fuzzel 1.12.0` e `xdg-desktop-portal-hyprland 1.5.0`. Manter o mesmo PPA em 24.04 e 26.04 elimina divergência de sintaxe (`.conf` 0.53 vs `.lua` 0.57+) entre o notebook e o PC final.
+
+> **Isolamento do GNOME contra Units do APT:** Os pacotes `waybar`, `mako-notifier` e `foot` habilitam units em `/etc/systemd/user/graphical-session.target.wants/`. O script `scripts/install-session.sh` mascara esses units no escopo do usuário (`~/.config/systemd/user/`) para impedir qualquer interferência na sessão GNOME (X11/Wayland) e deixar a sessão ANDOR controlar seu próprio ciclo de vida.
 
 ---
 
