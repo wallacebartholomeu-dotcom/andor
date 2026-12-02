@@ -1,0 +1,60 @@
+"""Unit tests for Waybar JSON HUD formatters (including hidden CUPS when empty)."""
+
+from __future__ import annotations
+
+import unittest
+
+from andor_daemon.hud import (
+    format_hud_clock,
+    format_hud_cups,
+    format_hud_lock,
+    format_hud_mode,
+    format_hud_monitors,
+    format_hud_sys,
+)
+
+
+class TestHudFormatters(unittest.TestCase):
+    def test_cups_hidden_when_queue_empty(self) -> None:
+        empty = format_hud_cups({"cups": {"count": 0, "jobs": []}})
+        self.assertEqual(empty["text"], "")
+        self.assertEqual(empty["class"], "empty")
+
+    def test_cups_visible_when_jobs_present(self) -> None:
+        active = format_hud_cups({"cups": {"count": 2, "jobs": ["L365-1", "L365-2"]}})
+        self.assertEqual(active["text"], "CUPS:2")
+        self.assertEqual(active["class"], "active")
+        self.assertIn("L365-1", active["tooltip"])
+
+    def test_mode_and_lock_badges(self) -> None:
+        st = {
+            "mode": "radar",
+            "mode_label": "RADAR OPS",
+            "color_hex": "#D9383A",
+            "holo_lock": True,
+            "locked_holo_ws": 4,
+            "roles": {"bridge": "DP-2", "holo": "DP-1", "data": "HDMI-A-1"},
+            "workspaces": {"bridge": 1, "holo": 4, "data": 7},
+            "multi_monitor": True,
+        }
+        mode = format_hud_mode(st)
+        self.assertEqual(mode["class"], "mode-radar")
+        self.assertEqual(mode["text"], "RADAR OPS")
+
+        lock = format_hud_lock(st)
+        self.assertEqual(lock["class"], "locked")
+        self.assertEqual(lock["text"], "LOCK:4")
+
+        mons = format_hud_monitors(st)
+        self.assertEqual(mons["text"], "DAT:7  HOL:4  BRG:1")
+        self.assertEqual(mons["class"], "multi")
+
+    def test_sys_warn_and_clock(self) -> None:
+        warn = format_hud_sys({"cpu_pct": 91.0, "mem": {"used_gb": 5.2, "total_gb": 7.5, "used_pct": 69.0}})
+        self.assertEqual(warn["class"], "warn")
+        clk = format_hud_clock({"clock": {"local": "10:40", "local_sec": "10:40:12", "zulu": "13:40Z", "date": "2026-12-02"}})
+        self.assertEqual(clk["text"], "10:40 · 13:40Z")
+
+
+if __name__ == "__main__":
+    unittest.main()

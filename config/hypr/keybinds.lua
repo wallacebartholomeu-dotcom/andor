@@ -43,7 +43,7 @@ hl.bind(mod .. " + mouse:272", hl.dsp.window.drag(),   { mouse = true })
 hl.bind(mod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true })
 
 -- Session controls
-hl.bind(mod .. " + SHIFT + R", hl.dsp.reload_config())
+hl.bind(mod .. " + SHIFT + R", hl.dsp.exec_cmd("andor-reload"))
 hl.bind(mod .. " + SHIFT + E", hl.dsp.exit())
 
 -- Audio (PipeWire / WirePlumber via wpctl)

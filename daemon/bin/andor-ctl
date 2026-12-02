@@ -17,6 +17,19 @@ if str(DAEMON_ROOT) not in sys.path:
     sys.path.insert(0, str(DAEMON_ROOT))
 
 from andor_daemon.daemon import default_socket_path
+from andor_daemon.hud import (
+    format_hud_clock,
+    format_hud_cups,
+    format_hud_lock,
+    format_hud_mode,
+    format_hud_monitors,
+    format_hud_net,
+    format_hud_sys,
+)
+from andor_daemon.telemetry import TelemetryCollector, read_clock
+
+
+HUD_SECTIONS = ("mode", "lock", "monitors", "net", "sys", "cups", "clock")
 
 
 def send_request(payload: dict[str, Any], sock_path: Path, timeout: float = 2.0) -> dict[str, Any]:
@@ -51,6 +64,50 @@ def fallback_hyprctl_ws(ws_id: int, move_window: bool) -> int:
         return 1
 
 
+def handle_hud(section: str, sock_path: Path) -> int:
+    if section == "clock":
+        print(json.dumps(format_hud_clock({"clock": read_clock()})))
+        return 0
+
+    need_status = section in ("mode", "lock", "monitors")
+    req = {"cmd": "status"} if need_status else {"cmd": "telemetry"}
+    try:
+        resp = send_request(req, sock_path, timeout=1.0)
+    except OSError:
+        if need_status:
+            fallback_status = {
+                "mode": "intel",
+                "mode_label": "INTEL",
+                "color_hex": "#06B6D4",
+                "holo_lock": False,
+                "locked_holo_ws": 6,
+                "roles": {"bridge": None, "holo": None, "data": None},
+                "workspaces": {},
+                "multi_monitor": False,
+            }
+            resp = {"ok": True, "status": fallback_status}
+        else:
+            resp = {"ok": True, "telemetry": TelemetryCollector().snapshot()}
+
+    if section == "mode":
+        out = format_hud_mode(resp.get("status") or {})
+    elif section == "lock":
+        out = format_hud_lock(resp.get("status") or {})
+    elif section == "monitors":
+        out = format_hud_monitors(resp.get("status") or {})
+    elif section == "net":
+        out = format_hud_net(resp.get("telemetry") or {})
+    elif section == "sys":
+        out = format_hud_sys(resp.get("telemetry") or {})
+    elif section == "cups":
+        out = format_hud_cups(resp.get("telemetry") or {})
+    else:
+        out = {"text": "", "class": "empty"}
+
+    print(json.dumps(out))
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="andor-ctl", description="ANDOR Bridge & Holotable controller")
     parser.add_argument(
@@ -61,8 +118,8 @@ def build_parser() -> argparse.ArgumentParser:
     )
     sub = parser.add_subparsers(dest="command", required=True)
 
-    p_mode = sub.add_parser("mode", help="Switch Bridge Mode (radar | web | intel)")
-    p_mode.add_argument("name", choices=["radar", "web", "intel"])
+    p_mode = sub.add_parser("mode", help="Switch Bridge Mode (radar | web | intel | cycle)")
+    p_mode.add_argument("name", choices=["radar", "web", "intel", "cycle"])
     p_mode.add_argument("--force-holo", action="store_true", help="Override HOLOTABLE LOCK for this switch")
     p_mode.add_argument("--json", action="store_true", dest="as_json")
 
@@ -82,6 +139,9 @@ def build_parser() -> argparse.ArgumentParser:
     p_tel = sub.add_parser("telemetry", help="Query CPU, RAM, RX/TX, CUPS, and Local+Zulu clock")
     p_tel.add_argument("--json", action="store_true", dest="as_json")
 
+    p_hud = sub.add_parser("hud", help="Emit Waybar JSON payload for a HUD widget")
+    p_hud.add_argument("section", choices=HUD_SECTIONS)
+
     sub.add_parser("reload-roles", help="Reload monitor roles from monitors.roles.json / Hyprland")
     return parser
 
@@ -89,6 +149,9 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     sock_path: Path = args.socket
+
+    if args.command == "hud":
+        return handle_hud(args.section, sock_path)
 
     if args.command == "mode":
         req: dict[str, Any] = {"cmd": "mode", "value": args.name, "force_holo": args.force_holo}

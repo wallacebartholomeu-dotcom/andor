@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# ANDOR — Tactical HUD Launcher (Waybar)
+# Pins Waybar exclusively to the logical BRIDGE CONSOLE monitor when multiple monitors are active.
+
+set -euo pipefail
+
+export PATH="${HOME}/.local/bin:${PATH}"
+
+BASE_CFG="${XDG_CONFIG_HOME:-${HOME}/.config}/waybar/config.jsonc"
+STYLE_CSS="${XDG_CONFIG_HOME:-${HOME}/.config}/waybar/style.css"
+RUNTIME_DIR="${XDG_RUNTIME_DIR:-/tmp/andor-$(id -u)}/andor"
+RUNTIME_CFG="${RUNTIME_DIR}/waybar.runtime.jsonc"
+
+mkdir -p "${RUNTIME_DIR}"
+
+# Terminate any previous user waybar instance cleanly
+pkill -u "$(id -u)" -x waybar 2>/dev/null || true
+for _ in 1 2 3 4 5; do
+  pgrep -u "$(id -u)" -x waybar >/dev/null 2>&1 || break
+  sleep 0.1
+done
+
+python3 - "${BASE_CFG}" "${RUNTIME_CFG}" <<'PY'
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+base_cfg = Path(sys.argv[1])
+runtime_cfg = Path(sys.argv[2])
+cfg = json.loads(base_cfg.read_text(encoding="utf-8"))
+
+bridge_output = None
+try:
+    proc = subprocess.run(
+        ["andor-ctl", "status", "--json"],
+        capture_output=True,
+        text=True,
+        timeout=1.5,
+        check=False,
+    )
+    if proc.returncode == 0 and proc.stdout.strip():
+        payload = json.loads(proc.stdout)
+        st = payload.get("status") or {}
+        if st.get("multi_monitor"):
+            bridge_output = (st.get("roles") or {}).get("bridge")
+except Exception:
+    bridge_output = None
+
+if bridge_output:
+    cfg["output"] = bridge_output
+else:
+    cfg.pop("output", None)
+
+runtime_cfg.write_text(json.dumps(cfg, indent=2) + "\n", encoding="utf-8")
+PY
+
+exec waybar -c "${RUNTIME_CFG}" -s "${STYLE_CSS}"

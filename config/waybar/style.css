@@ -1,0 +1,153 @@
+/* ANDOR — Tactical HUD (Waybar 0.16+)
+ * Visual Identity: Star Wars Andor / Rogue One
+ * Canvas: #0B0E14 | Surface: #151A23 | Divider: #263042 | Text: #E6EDF3 | Muted: #8B949E
+ */
+
+* {
+  border: none;
+  border-radius: 0;
+  font-family: "JetBrains Mono", "DejaVu Sans Mono", monospace;
+  font-size: 11px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+}
+
+window#waybar {
+  background-color: #0B0E14;
+  color: #E6EDF3;
+  border-bottom: 1px solid #263042;
+}
+
+tooltip {
+  background-color: #151A23;
+  color: #E6EDF3;
+  border: 1px solid #06B6D4;
+}
+
+tooltip label {
+  color: #E6EDF3;
+  padding: 4px 6px;
+}
+
+/* Shared tactical pill geometry */
+#custom-mode,
+#custom-hololock,
+#custom-monitors,
+#custom-net,
+#custom-sys,
+#custom-cups,
+#custom-clock {
+  background-color: #151A23;
+  color: #E6EDF3;
+  padding: 0 8px;
+  margin: 2px 0;
+  border: 1px solid #263042;
+}
+
+/* Bridge Mode semantic badge */
+#custom-mode {
+  font-weight: bold;
+  letter-spacing: 0.5px;
+  margin-left: 4px;
+}
+
+#custom-mode.mode-radar {
+  color: #0B0E14;
+  background-color: #D9383A;
+  border-color: #D9383A;
+}
+
+#custom-mode.mode-web {
+  color: #0B0E14;
+  background-color: #F59E0B;
+  border-color: #F59E0B;
+}
+
+#custom-mode.mode-intel {
+  color: #0B0E14;
+  background-color: #06B6D4;
+  border-color: #06B6D4;
+}
+
+/* Holotable Lock state */
+#custom-hololock.unlocked {
+  color: #8B949E;
+}
+
+#custom-hololock.locked {
+  color: #0B0E14;
+  background-color: #F97316;
+  border-color: #F97316;
+  font-weight: bold;
+}
+
+/* 3-Monitor Role Matrix */
+#custom-monitors {
+  color: #8B949E;
+}
+
+#custom-monitors.multi {
+  color: #E6EDF3;
+  border-color: #06B6D4;
+}
+
+/* Hyprland Workspaces */
+#workspaces {
+  background-color: #151A23;
+  margin: 2px 0;
+  border: 1px solid #263042;
+}
+
+#workspaces button {
+  padding: 0 6px;
+  color: #8B949E;
+  background-color: transparent;
+}
+
+#workspaces button.active {
+  color: #06B6D4;
+  background-color: #0B0E14;
+  font-weight: bold;
+  box-shadow: inset 0 -2px #06B6D4;
+}
+
+#workspaces button.urgent {
+  color: #0B0E14;
+  background-color: #D9383A;
+}
+
+/* Telemetry widgets */
+#custom-net {
+  color: #cbd5e1;
+}
+
+#custom-sys.warn {
+  color: #0B0E14;
+  background-color: #D9383A;
+  border-color: #D9383A;
+  font-weight: bold;
+}
+
+/* CUPS print queue — strictly invisible when empty */
+#custom-cups.empty {
+  padding: 0;
+  margin: 0;
+  border: none;
+  background-color: transparent;
+}
+
+#custom-cups.active {
+  color: #0B0E14;
+  background-color: #F59E0B;
+  border-color: #F59E0B;
+  font-weight: bold;
+}
+
+/* Dual Clock (Local + Zulu/UTC) */
+#custom-clock {
+  color: #E6EDF3;
+  border-color: #06B6D4;
+  margin-right: 4px;
+  font-weight: bold;
+}
