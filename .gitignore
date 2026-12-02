@@ -1,6 +1,9 @@
 # Machine-specific / runtime configs (never versioned)
 monitors.local.conf
+monitors.local.lua
+monitors.roles.json
 *.local.conf
+*.local.lua
 *.bak
 *.backup-*
 *.log

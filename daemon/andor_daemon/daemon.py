@@ -69,7 +69,25 @@ class AndorDaemon:
         self._server: asyncio.AbstractServer | None = None
         self._event_task: asyncio.Task[None] | None = None
         self._reverting_lock: bool = False
+        self.pid_path: Path = self.socket_path.with_suffix(".pid")
         self._load_state()
+
+    def _claim_singleton_pid(self) -> None:
+        """Terminate any stale previous andor-daemon instance to prevent duplicate RAM usage."""
+        if not self.notify_enabled:
+            return
+        if self.pid_path.is_file():
+            try:
+                old_pid = int(self.pid_path.read_text(encoding="utf-8").strip())
+                if old_pid != os.getpid():
+                    os.kill(old_pid, signal.SIGTERM)
+            except (ValueError, OSError):
+                pass
+        try:
+            self.pid_path.parent.mkdir(parents=True, exist_ok=True)
+            self.pid_path.write_text(f"{os.getpid()}\n", encoding="utf-8")
+        except OSError:
+            pass
 
     def _load_state(self) -> None:
         if not self.state_path.is_file():
@@ -423,6 +441,7 @@ class AndorDaemon:
 
     async def start(self) -> None:
         self.socket_path.parent.mkdir(parents=True, exist_ok=True)
+        self._claim_singleton_pid()
         if self.socket_path.exists():
             self.socket_path.unlink()
 
@@ -458,6 +477,12 @@ class AndorDaemon:
         if self.socket_path.exists():
             try:
                 self.socket_path.unlink()
+            except OSError:
+                pass
+        if self.pid_path.exists():
+            try:
+                if self.pid_path.read_text(encoding="utf-8").strip() == str(os.getpid()):
+                    self.pid_path.unlink()
             except OSError:
                 pass
 
