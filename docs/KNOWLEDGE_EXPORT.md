@@ -19,10 +19,18 @@
 | Isolamento do GNOME | `install-session.sh` mascara no usuário `waybar.service`, `mako.service`, `foot-server.service/.socket` (o APT os habilita globalmente). |
 | Scripts | Idempotentes, com `--dry-run` e backup timestamped. |
 
-## 3. Resultados medidos
-- Notebook Acer Aspire A315-56 (i5-1035G1, 7,5 GiB, Intel Iris Plus/`i915`, `eDP-1` 1366x768): Fase 1 validada, incluindo simulação headless de 3 monitores.
-- PC final `Arquimedes-Corporativo-A` (Ubuntu 24.04.5, AMD Radeon Caicos/`radeon`, legacy KMS): sessão ANDOR sobe, `backend: drm`, hardware cursor ativo nas 3 saídas.
-- RAM (`andor-check-ram`, 3 monitores): **195,79 MB PSS** (raw RSS 373 MB) — limite 200 MB, PASS. Hyprland ~100 MB PSS, xdg-desktop-portal* ~43 MB, waybar ~27 MB, python daemon ~14 MB.
+## 3. Hardware e Resultados Medidos
+- **Notebook atual (`almeida-defensor` — alvo principal do perfil mono-tela):**
+  - SO / Kernel: Ubuntu `26.04.1 LTS` (`resolute`), kernel `7.0.0-56-generic` (GDM3/Wayland ativo).
+  - CPU / RAM: Intel Core i7-8565U, **7,3 GiB RAM** (`7297 MiB`).
+  - GPU híbrida verificada:
+    - `card1` (`/dev/dri/by-path/pci-0000:00:02.0-card`, driver `i915`): Intel UHD Graphics 620 — possui `eDP-1` (`1366x768`, `connected`), `HDMI-A-1` (`disconnected`) e `/sys/class/backlight/intel_backlight`.
+    - `card0` (`/dev/dri/by-path/pci-0000:01:00.0-card`, driver `amdgpu`): AMD Radeon R5 M230 / R7 M260DX / Radeon 520/610 Mobile (offload, sem saídas conectadas).
+  - Energia: `AC`, `BAT0`.
+  - Estado ANDOR já pronto: `Hyprland 0.57.2-1ppa4~1resolute1` (`ppa:cppiber/hyprland`), `waybar`, `fuzzel`, `foot`, `mako`, `/usr/share/wayland-sessions/andor.desktop`, `~/.config/andor/hypr` linkado e `gh` autenticado (`wallacebartholomeu-dotcom`). Falta apenas `brightnessctl` (requer `sudo apt install`).
+- **Notebook anterior (`Acer Aspire A315-56`, Ubuntu 24.04.5, i5-1035G1, 7,5 GiB, `i915`):** onde a Fase 1 foi desenvolvida e validada (incluindo simulação headless de 3 monitores).
+- **PC final (`Arquimedes-Corporativo-A`, Ubuntu 24.04.5, AMD Radeon Caicos/`radeon`, legacy KMS):** sessão ANDOR sobe, `backend: drm`, hardware cursor ativo nas 3 saídas.
+- **RAM (`andor-check-ram`, 3 monitores):** **195,79 MB PSS** (raw RSS 373 MB) — limite 200 MB, PASS. Hyprland ~100 MB PSS, xdg-desktop-portal* ~43 MB, waybar ~27 MB, python daemon ~14 MB.
 
 ## 4. Gotchas verificados
 1. `install.sh` bloqueia codenames fora de `noble`/`resolute` (22.04 `jammy` não tem Hyprland).
@@ -31,17 +39,18 @@
 4. `VGA-1` sem EDID cai em `1024x768`; forçar modo (modeline `1920x1080` ou `video=VGA-1:1920x1080@60`). Sintaxe `modeline` aceita por `--verify-config`, **ainda não validada em runtime**.
 5. Mapeamento físico observado: HOLOTABLE=`HDMI-A-1`, BRIDGE=`VGA-1`, DATAPAD=`DVI-D-1` (retrato; testar `transform` 1 vs 3). Teste live pendente: `hyprctl --batch "keyword monitor ..."`.
 6. Rodar testes: `unittest discover` precisa de `PYTHONPATH=.` dentro de `daemon/`.
+7. **GPU híbrida no `almeida-defensor`:** `card0` é `amdgpu` (sem tela) e `card1` é `i915` (com `eDP-1`). Se o Hyprland escolher a GPU errada ou sofrer atraso/fallback no boot, fixar `AQ_DRM_DEVICES=/dev/dri/by-path/pci-0000:00:02.0-card` (usar `by-path` estável em vez de `/dev/dri/card1`).
 
 ## 5. Perfil mono-tela (`laptop-single`) — especificação
-Mesmo repositório, novo perfil (não fork).
+Mesmo repositório, novo perfil (não fork), **genérico** (sem fixar resolução hardcoded — usar `preferred` e adaptar layout à tela ativa).
 - **Reaproveitar intacto:** install scripts, daemon, portais, fuzzel/foot/mako, paleta, modos F1/F2/F3 (cor de borda).
 - **Adaptar:**
-  - `profiles/laptop-single.lua`: `eDP-1` preferred, workspaces 1–9 sem regras por monitor.
+  - `profiles/laptop-single.lua`: saída interna `preferred` (`eDP-1` + fallback genérico), workspaces 1–9 sem regras por monitor.
   - Modos mapeiam para workspace âncora (1=RADAR, 2=WEB, 3=INTEL) quando `is_multi_monitor()` é falso; HOLOTABLE LOCK desabilitado/oculto.
-  - HUD: ocultar indicadores `[DAT]/[HOL]` e `HOLO LOCK` sem multi-monitor; adicionar bateria.
-  - Layout 1366x768: monocle/maximizado por padrão, scratchpad do `foot`.
-  - Teclas Fn: brilho (`brightnessctl`), volume (`wpctl`); tampa/suspensão opcional.
-- **Verificação:** `--verify-config`, testes unitários dos modos sem multi-monitor, `andor-check-ram` < 200 MB (esperado ~150–170 MB).
+  - HUD: ocultar indicadores `[DAT]/[HOL]` e `HOLO LOCK` sem multi-monitor; adicionar módulo `battery` (`BAT0`).
+  - Layout para telas compactas (ex.: `1366x768`): monocle/maximizado rápido (`Super+M`) + scratchpad (`special workspace`) do `foot`.
+  - Teclas Fn: brilho (`brightnessctl` sobre `intel_backlight`, instalar com aprovação `sudo`), volume (`wpctl`); tampa/suspensão opcional.
+- **Verificação:** `--verify-config`, testes unitários dos modos sem multi-monitor, boot real na sessão ANDOR no `almeida-defensor` (checar GPU ativa via `hyprctl monitors`/log) e `andor-check-ram` < 200 MB (esperado ~150–170 MB).
 - **Ganho esperado:** libera ~500–800 MB de RAM frente ao GNOME completo (estimativa; medir antes/depois com `free -m`).
 
 ## 6. Perfil do usuário e convenções
