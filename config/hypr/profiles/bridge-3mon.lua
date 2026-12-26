@@ -58,3 +58,16 @@ if roles.data then
         })
     end
 end
+
+-- Route TARIS and AIDRA silently to HOLOTABLE RADAR OPS (WS 4); andor-daemon notifies via mako
+hl.window_rule({
+    name = "radar-ops-taris",
+    match = { class = "^br\\.mil\\.decea\\.icea\\.python3$" },
+    workspace = "4 silent",
+})
+
+hl.window_rule({
+    name = "radar-ops-aidra",
+    match = { class = "^chrome-127\\.0\\.0\\.1__-Default$" },
+    workspace = "4 silent",
+})

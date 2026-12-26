@@ -38,3 +38,16 @@ hl.workspace_rule({
 
 -- Auto-lock session when closing laptop lid
 hl.bind("switch:on:Lid Switch", hl.dsp.exec_cmd("andor-lock"), { locked = true })
+
+-- Route TARIS and AIDRA silently to RADAR OPS (WS 1); andor-daemon notifies via mako
+hl.window_rule({
+    name = "radar-ops-taris",
+    match = { class = "^br\\.mil\\.decea\\.icea\\.python3$" },
+    workspace = "1 silent",
+})
+
+hl.window_rule({
+    name = "radar-ops-aidra",
+    match = { class = "^chrome-127\\.0\\.0\\.1__-Default$" },
+    workspace = "1 silent",
+})

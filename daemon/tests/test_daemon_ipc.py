@@ -276,6 +276,45 @@ class TestAndorDaemonIPC(unittest.IsolatedAsyncioTestCase):
                 await daemon.stop()
                 await fake_hypr.stop()
 
+    async def test_mode_notification_without_hex_and_radar_app_notifications(self) -> None:
+        monitors = [
+            {"name": "eDP-1", "x": 0, "y": 0, "width": 1366, "height": 768, "transform": 0, "activeWorkspace": {"id": 2}},
+        ]
+        captured: list[tuple[str, str]] = []
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            fake_hypr = FakeHyprlandServer(tmp_path, monitors)
+            await fake_hypr.start()
+
+            ipc = HyprIPC(cmd_socket=fake_hypr.cmd_path, event_socket=fake_hypr.evt_path)
+            daemon_sock = tmp_path / "daemon.sock"
+            daemon = AndorDaemon(
+                hypr=ipc,
+                socket_path=daemon_sock,
+                state_path=tmp_path / "state.json",
+                roles_path=tmp_path / "nonexistent.json",
+                notify_enabled=False,
+            )
+            daemon._notify = lambda title, body, urgency="low": captured.append((title, body))  # type: ignore[method-assign]
+            await daemon.start()
+            await asyncio.sleep(0.05)
+
+            try:
+                await self._send_daemon(daemon_sock, {"cmd": "mode", "value": "web"})
+                self.assertIn(("ANDOR MODE", "WEB FORGE"), captured)
+                self.assertFalse(any("#" in body for _, body in captured))
+
+                captured.clear()
+                await fake_hypr.emit_event("openwindow>>abc1,1,br.mil.decea.icea.python3,TARIS 1.0")
+                await fake_hypr.emit_event("openwindow>>abc2,1,chrome-127.0.0.1__-Default,Visualizador Radar")
+                await asyncio.sleep(0.05)
+                self.assertIn(("RADAR OPS", "TARIS aberto no WS 1"), captured)
+                self.assertIn(("RADAR OPS", "AIDRA aberto no WS 1"), captured)
+            finally:
+                await daemon.stop()
+                await fake_hypr.stop()
+
 
 if __name__ == "__main__":
     unittest.main()

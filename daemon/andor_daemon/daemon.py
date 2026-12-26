@@ -25,6 +25,12 @@ from .telemetry import TelemetryCollector
 
 LOG = logging.getLogger("andor-daemon")
 
+# Window classes routed silently to RADAR OPS that trigger a mako confirmation toast
+RADAR_OPS_APPS: dict[str, str] = {
+    "br.mil.decea.icea.python3": "TARIS",
+    "chrome-127.0.0.1__-Default": "AIDRA",
+}
+
 
 def default_socket_path() -> Path:
     runtime = os.environ.get("XDG_RUNTIME_DIR", f"/tmp/andor-{os.getuid()}")
@@ -217,7 +223,7 @@ class AndorDaemon:
 
         self._save_state()
         self._signal_waybar()
-        self._notify("ANDOR MODE", f"{mode.label} ({mode.color_hex})")
+        self._notify("ANDOR MODE", mode.label)
         return {"ok": True, "status": self.get_status()}
 
     async def set_holo_lock(self, action: str) -> dict[str, Any]:
@@ -413,28 +419,33 @@ class AndorDaemon:
             self._signal_waybar()
             return
 
-        if event_name == "openwindow" and self.holo_lock and self.roles.is_multi_monitor():
+        if event_name == "openwindow":
             # openwindow>>ADDRESS,WORKSPACENAME,WINDOWCLASS,WINDOWTITLE
             parts = data.split(",", 3)
-            if len(parts) >= 2:
-                addr, ws_str = parts[0], parts[1]
-                try:
-                    ws_id = int(ws_str)
-                except ValueError:
-                    return
-                if ws_id in HOLO_WS_RANGE:
-                    target_ws = self._current_bridge_ws()
+            if len(parts) >= 3:
+                addr, ws_str, win_class = parts[0], parts[1], parts[2]
+                app_label = RADAR_OPS_APPS.get(win_class)
+                if app_label:
+                    self._notify("RADAR OPS", f"{app_label} aberto no WS {ws_str}")
+
+                if self.holo_lock and self.roles.is_multi_monitor():
                     try:
-                        await self.hypr.dispatch(
-                            "movetoworkspacesilent",
-                            f"{target_ws},address:0x{addr}",
-                        )
-                        self._notify(
-                            "HOLOTABLE LOCKED",
-                            f"Redirected new window to Bridge WS {target_ws}.",
-                        )
-                    except HyprIPCError as exc:
-                        LOG.warning("Failed to redirect window %s: %s", addr, exc)
+                        ws_id = int(ws_str)
+                    except ValueError:
+                        return
+                    if ws_id in HOLO_WS_RANGE:
+                        target_ws = self._current_bridge_ws()
+                        try:
+                            await self.hypr.dispatch(
+                                "movetoworkspacesilent",
+                                f"{target_ws},address:0x{addr}",
+                            )
+                            self._notify(
+                                "HOLOTABLE LOCKED",
+                                f"Redirected new window to Bridge WS {target_ws}.",
+                            )
+                        except HyprIPCError as exc:
+                            LOG.warning("Failed to redirect window %s: %s", addr, exc)
 
     async def _enforce_holo_lock_ws(self, mon_name: str | None, ws_id: int) -> None:
         if not self.holo_lock or not self.roles.is_multi_monitor() or self._reverting_lock:
