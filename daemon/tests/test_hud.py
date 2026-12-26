@@ -9,6 +9,7 @@ import unittest
 from andor_daemon.hud import (
     format_hud_clock,
     format_hud_cups,
+    format_hud_disk,
     format_hud_lock,
     format_hud_mode,
     format_hud_monitors,
@@ -89,9 +90,17 @@ class TestHudFormatters(unittest.TestCase):
         cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
         self.assertIn("battery", cfg["modules-right"])
         self.assertEqual(cfg["battery"]["bat"], "BAT0")
+        self.assertIn("custom/disk", cfg["modules-right"])
         self.assertIn("nmtui", cfg["custom/net"]["on-click"])
         net_hud = format_hud_net({"net": {"rx_fmt": "1K", "tx_fmt": "2K", "rx_bps": 1024, "tx_bps": 2048}})
         self.assertIn("nmtui", net_hud["tooltip"])
+
+        dsk_ok = format_hud_disk({"disk": {"mount": "/", "used_gb": 60.2, "avail_gb": 49.7, "total_gb": 115.8, "used_pct": 54.8}})
+        self.assertEqual(dsk_ok["text"], "DSK 60/116G 55%")
+        self.assertEqual(dsk_ok["class"], "normal")
+
+        dsk_warn = format_hud_disk({"disk": {"mount": "/", "used_gb": 105.0, "avail_gb": 10.8, "total_gb": 115.8, "used_pct": 90.7}})
+        self.assertEqual(dsk_warn["class"], "warn")
 
 
 if __name__ == "__main__":

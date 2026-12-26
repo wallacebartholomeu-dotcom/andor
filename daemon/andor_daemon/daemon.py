@@ -265,7 +265,7 @@ class AndorDaemon:
         if self._is_blocked_by_holo_lock(ws_id):
             self._notify(
                 "HOLOTABLE LOCKED",
-                f"Blocked workspace {ws_id} (locked on WS {self.locked_holo_ws}). Press Super+T to unlock.",
+                f"Blocked workspace {ws_id} (locked on WS {self.locked_holo_ws}). Press Super+L to unlock.",
             )
             return {
                 "ok": False,
@@ -278,7 +278,7 @@ class AndorDaemon:
         if move_window and self.holo_lock and self.roles.is_multi_monitor() and ws_id in HOLO_WS_RANGE:
             self._notify(
                 "HOLOTABLE LOCKED",
-                f"Blocked moving window to Holotable WS {ws_id}. Press Super+T to unlock.",
+                f"Blocked moving window to Holotable WS {ws_id}. Press Super+L to unlock.",
             )
             return {
                 "ok": False,

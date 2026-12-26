@@ -11,6 +11,7 @@ from andor_daemon.telemetry import (
     parse_proc_net_dev,
     parse_proc_stat_cpu,
     read_clock,
+    read_disk_usage,
 )
 
 
@@ -48,6 +49,17 @@ class TestTelemetryParsers(unittest.TestCase):
         dt = datetime(2026, 12, 2, 10, 15, 30, tzinfo=brt)
         clk = read_clock(dt)
         self.assertEqual(clk["zulu"], "13:15Z")
+
+    def test_read_disk_usage_root_and_invalid_path(self) -> None:
+        root_dsk = read_disk_usage("/")
+        self.assertEqual(root_dsk["mount"], "/")
+        self.assertGreater(float(root_dsk["total_gb"]), 0.0)
+        self.assertGreaterEqual(float(root_dsk["used_pct"]), 0.0)
+        self.assertLessEqual(float(root_dsk["used_pct"]), 100.0)
+
+        missing = read_disk_usage("/nonexistent/andor/mount")
+        self.assertEqual(missing["total_gb"], 0.0)
+        self.assertEqual(missing["used_pct"], 0.0)
 
 
 if __name__ == "__main__":

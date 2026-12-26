@@ -20,6 +20,7 @@ from andor_daemon.daemon import default_socket_path
 from andor_daemon.hud import (
     format_hud_clock,
     format_hud_cups,
+    format_hud_disk,
     format_hud_lock,
     format_hud_mode,
     format_hud_monitors,
@@ -29,7 +30,7 @@ from andor_daemon.hud import (
 from andor_daemon.telemetry import TelemetryCollector, read_clock
 
 
-HUD_SECTIONS = ("mode", "lock", "monitors", "net", "sys", "cups", "clock")
+HUD_SECTIONS = ("mode", "lock", "monitors", "net", "sys", "disk", "cups", "clock")
 
 
 def send_request(payload: dict[str, Any], sock_path: Path, timeout: float = 2.0) -> dict[str, Any]:
@@ -113,6 +114,8 @@ def handle_hud(section: str, sock_path: Path) -> int:
         out = format_hud_net(resp.get("telemetry") or {})
     elif section == "sys":
         out = format_hud_sys(resp.get("telemetry") or {})
+    elif section == "disk":
+        out = format_hud_disk(resp.get("telemetry") or {})
     elif section == "cups":
         out = format_hud_cups(resp.get("telemetry") or {})
     else:
@@ -218,8 +221,10 @@ def main(argv: list[str] | None = None) -> int:
         )
     elif "telemetry" in resp:
         t = resp["telemetry"]
+        dsk = t.get("disk") or {}
         print(
             f"CPU={t['cpu_pct']}% | RAM={t['mem']['used_gb']}/{t['mem']['total_gb']}G | "
+            f"DSK={dsk.get('used_gb', 0)}/{dsk.get('total_gb', 0)}G ({dsk.get('used_pct', 0)}%) | "
             f"NET=↓{t['net']['rx_fmt']} ↑{t['net']['tx_fmt']} | "
             f"CUPS={t['cups']['count']} | "
             f"TIME={t['clock']['local']} / {t['clock']['zulu']}"

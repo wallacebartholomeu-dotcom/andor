@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import os
 from pathlib import Path
 import subprocess
 import time
@@ -77,6 +78,30 @@ def read_clock(now: datetime | None = None) -> dict[str, str]:
         "local_sec": local_dt.strftime("%H:%M:%S"),
         "zulu": utc_dt.strftime("%H:%MZ"),
         "date": local_dt.strftime("%Y-%m-%d"),
+    }
+
+
+def read_disk_usage(mount_path: str | Path = "/") -> dict[str, float | str]:
+    """Return filesystem consumption (GiB) and usage (%) matching `df` semantics via statvfs."""
+    target = str(mount_path)
+    try:
+        st = os.statvfs(target)
+    except OSError:
+        return {"mount": target, "used_gb": 0.0, "avail_gb": 0.0, "total_gb": 0.0, "used_pct": 0.0}
+
+    total_b = st.f_blocks * st.f_frsize
+    free_b = st.f_bfree * st.f_frsize
+    avail_b = st.f_bavail * st.f_frsize
+    used_b = max(0, total_b - free_b)
+    denom_b = used_b + avail_b
+    pct = (used_b / denom_b * 100.0) if denom_b > 0 else 0.0
+    gib = 1024 ** 3
+    return {
+        "mount": target,
+        "used_gb": round(used_b / gib, 1),
+        "avail_gb": round(avail_b / gib, 1),
+        "total_gb": round(total_b / gib, 1),
+        "used_pct": round(pct, 1),
     }
 
 
@@ -175,6 +200,7 @@ class TelemetryCollector:
         return {
             "cpu_pct": self.read_cpu_pct(),
             "mem": self.read_mem(),
+            "disk": read_disk_usage("/"),
             "net": self.read_net_rate(),
             "cups": {"count": len(cups), "jobs": cups},
             "clock": read_clock(),
