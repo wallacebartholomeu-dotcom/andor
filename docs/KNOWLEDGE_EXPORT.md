@@ -1,0 +1,57 @@
+# KNOWLEDGE_EXPORT.md — Handoff do Projeto ANDOR
+
+> Documento de transferência de conhecimento para novas conversas/agentes.
+> Início sugerido de nova conversa: *"Leia `docs/KNOWLEDGE_EXPORT.md`, `AGENTS.md` e `SPEC.md` e vamos implementar a branch `feat/laptop-single-profile`."*
+
+## 1. Estado do projeto
+- Fase 1 completa em `main` (`6ad0063`, publicado em `github.com/wallacebartholomeu-dotcom/andor`).
+- Testes do daemon: 14/14 OK (`cd daemon && PYTHONPATH=. python3 -m unittest discover -s tests`).
+- Fase 2 iniciada: calibração dos 3 monitores no PC final (Milestone 2.1, pendente).
+
+## 2. Decisões travadas
+| Tema | Decisão |
+| :-- | :-- |
+| Compositor | Hyprland `0.57.2` via `ppa:cppiber/hyprland` (noble e resolute). Config nativa **Lua** (`andor.lua`), validável com `Hyprland --verify-config -c FILE`. |
+| HUD | Waybar `0.16.0` lançado por `scripts/andor-hud` (fixa `output` no monitor BRIDGE via `andor-ctl status --json`). |
+| Daemon | Python stdlib/asyncio (`daemon/andor_daemon`), sockets `.socket.sock`/`.socket2.sock` do Hyprland, estado em `~/.local/state/andor/state.json`. |
+| Perfis | `~/.config/andor/profile` → `config/hypr/profiles/<perfil>.lua` (`laptop-dev`, `bridge-3mon`). Monitores físicos em `~/.config/andor/monitors.local.lua` (gerado por `detect-monitors.sh`, nunca versionado). |
+| Sessão | Aditiva: `/usr/share/wayland-sessions/andor.desktop` + `/usr/local/bin/andor-session`. GNOME (`ubuntu*.desktop`, `gdm3`) intocado. |
+| Isolamento do GNOME | `install-session.sh` mascara no usuário `waybar.service`, `mako.service`, `foot-server.service/.socket` (o APT os habilita globalmente). |
+| Scripts | Idempotentes, com `--dry-run` e backup timestamped. |
+
+## 3. Resultados medidos
+- Notebook Acer Aspire A315-56 (i5-1035G1, 7,5 GiB, Intel Iris Plus/`i915`, `eDP-1` 1366x768): Fase 1 validada, incluindo simulação headless de 3 monitores.
+- PC final `Arquimedes-Corporativo-A` (Ubuntu 24.04.5, AMD Radeon Caicos/`radeon`, legacy KMS): sessão ANDOR sobe, `backend: drm`, hardware cursor ativo nas 3 saídas.
+- RAM (`andor-check-ram`, 3 monitores): **195,79 MB PSS** (raw RSS 373 MB) — limite 200 MB, PASS. Hyprland ~100 MB PSS, xdg-desktop-portal* ~43 MB, waybar ~27 MB, python daemon ~14 MB.
+
+## 4. Gotchas verificados
+1. `install.sh` bloqueia codenames fora de `noble`/`resolute` (22.04 `jammy` não tem Hyprland).
+2. Launchpad pode retornar `503` transitório; `.deb` ficam em `/var/cache/apt/archives`. Contorno usado: copiar os `.deb` faltantes de outra máquina e `apt-get install --no-download`.
+3. `hyprctl` com perfil `laptop-dev` em 3 monitores os coloca lado a lado em `y=0` → mouse não bate com a posição física. Resolve-se com `detect-monitors.sh --apply` (perfil `bridge-3mon`).
+4. `VGA-1` sem EDID cai em `1024x768`; forçar modo (modeline `1920x1080` ou `video=VGA-1:1920x1080@60`). Sintaxe `modeline` aceita por `--verify-config`, **ainda não validada em runtime**.
+5. Mapeamento físico observado: HOLOTABLE=`HDMI-A-1`, BRIDGE=`VGA-1`, DATAPAD=`DVI-D-1` (retrato; testar `transform` 1 vs 3). Teste live pendente: `hyprctl --batch "keyword monitor ..."`.
+6. Rodar testes: `unittest discover` precisa de `PYTHONPATH=.` dentro de `daemon/`.
+
+## 5. Perfil mono-tela (`laptop-single`) — especificação
+Mesmo repositório, novo perfil (não fork).
+- **Reaproveitar intacto:** install scripts, daemon, portais, fuzzel/foot/mako, paleta, modos F1/F2/F3 (cor de borda).
+- **Adaptar:**
+  - `profiles/laptop-single.lua`: `eDP-1` preferred, workspaces 1–9 sem regras por monitor.
+  - Modos mapeiam para workspace âncora (1=RADAR, 2=WEB, 3=INTEL) quando `is_multi_monitor()` é falso; HOLOTABLE LOCK desabilitado/oculto.
+  - HUD: ocultar indicadores `[DAT]/[HOL]` e `HOLO LOCK` sem multi-monitor; adicionar bateria.
+  - Layout 1366x768: monocle/maximizado por padrão, scratchpad do `foot`.
+  - Teclas Fn: brilho (`brightnessctl`), volume (`wpctl`); tampa/suspensão opcional.
+- **Verificação:** `--verify-config`, testes unitários dos modos sem multi-monitor, `andor-check-ram` < 200 MB (esperado ~150–170 MB).
+- **Ganho esperado:** libera ~500–800 MB de RAM frente ao GNOME completo (estimativa; medir antes/depois com `free -m`).
+
+## 6. Perfil do usuário e convenções
+- Engenheiro sênior, português técnico e direto; regras completas em `AGENTS.md`.
+- Ciclo: Especificar → Planejar → Implementar → Verificar → Commitar; 1 tarefa = 1 branch; Conventional Commits.
+- `sudo`/APT/escrita em `/usr/share` exigem aprovação prévia.
+- Contexto de uso: Google Antigravity (Electron), Chrome, Python (ASTERIX radar, sistema VADER).
+- Grafos de conhecimento avaliados e descartados para o ANDOR (projeto pequeno/determinístico); Markdown versionado é suficiente.
+
+## 7. Backlog imediato
+1. `feat/pc-final-calibration` (2.1): validar teste live de monitores e incorporar em `detect-monitors.sh` (VGA 1080p, transform do DATAPAD, mapeamento por papel).
+2. `feat/laptop-single-profile`: seção 5.
+3. 2.2 e 2.3 conforme `PLAN.md`.
