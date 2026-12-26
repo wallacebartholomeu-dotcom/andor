@@ -223,6 +223,59 @@ class TestAndorDaemonIPC(unittest.IsolatedAsyncioTestCase):
                 await daemon.stop()
                 await fake_hypr.stop()
 
+    async def test_hyprland_057_lua_dispatch_fallback(self) -> None:
+        """Hyprland 0.57+ rejects legacy 'dispatch workspace N' and expects 'dispatch hl.dsp.*'."""
+        monitors = [
+            {"name": "eDP-1", "x": 0, "y": 0, "width": 1366, "height": 768, "transform": 0, "activeWorkspace": {"id": 1}},
+        ]
+
+        class LuaOnlyFakeHypr(FakeHyprlandServer):
+            async def _on_cmd(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+                raw = (await reader.read()).decode("utf-8").strip()
+                self.commands.append(raw)
+                if raw == "j/monitors":
+                    resp = json.dumps(self.monitors)
+                elif raw.startswith("dispatch hl.dsp.") or raw.startswith("eval "):
+                    resp = "ok"
+                elif raw.startswith("dispatch ") or raw.startswith("keyword "):
+                    resp = 'error: 3 [string "return hl.dispatch(...)"]:1: syntax error'
+                else:
+                    resp = "ok"
+                writer.write(resp.encode("utf-8"))
+                await writer.drain()
+                writer.close()
+                await writer.wait_closed()
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            fake_hypr = LuaOnlyFakeHypr(tmp_path, monitors)
+            await fake_hypr.start()
+
+            ipc = HyprIPC(cmd_socket=fake_hypr.cmd_path, event_socket=fake_hypr.evt_path)
+            daemon_sock = tmp_path / "daemon.sock"
+            daemon = AndorDaemon(
+                hypr=ipc,
+                socket_path=daemon_sock,
+                state_path=tmp_path / "state.json",
+                roles_path=tmp_path / "nonexistent.json",
+                notify_enabled=False,
+            )
+            await daemon.start()
+            await asyncio.sleep(0.05)
+            try:
+                fake_hypr.commands.clear()
+                resp = await self._send_daemon(daemon_sock, {"cmd": "mode", "value": "web"})
+                self.assertTrue(resp["ok"])
+                self.assertIn("dispatch hl.dsp.focus({ workspace = 2 })", fake_hypr.commands)
+
+                fake_hypr.commands.clear()
+                mws = await self._send_daemon(daemon_sock, {"cmd": "move_ws", "value": 3})
+                self.assertTrue(mws["ok"])
+                self.assertIn("dispatch hl.dsp.window.move({ workspace = 3 })", fake_hypr.commands)
+            finally:
+                await daemon.stop()
+                await fake_hypr.stop()
+
 
 if __name__ == "__main__":
     unittest.main()

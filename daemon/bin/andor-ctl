@@ -50,16 +50,30 @@ def send_request(payload: dict[str, Any], sock_path: Path, timeout: float = 2.0)
 
 
 def fallback_hyprctl_ws(ws_id: int, move_window: bool) -> int:
-    dispatcher = "movetoworkspace" if move_window else "workspace"
+    lua_expr = (
+        f"hl.dsp.window.move({{ workspace = {ws_id} }})"
+        if move_window
+        else f"hl.dsp.focus({{ workspace = {ws_id} }})"
+    )
     try:
         proc = subprocess.run(
+            ["hyprctl", "dispatch", lua_expr],
+            capture_output=True,
+            text=True,
+            timeout=2.0,
+            check=False,
+        )
+        if proc.returncode == 0:
+            return 0
+        dispatcher = "movetoworkspace" if move_window else "workspace"
+        proc2 = subprocess.run(
             ["hyprctl", "dispatch", dispatcher, str(ws_id)],
             capture_output=True,
             text=True,
             timeout=2.0,
             check=False,
         )
-        return proc.returncode
+        return proc2.returncode
     except OSError:
         return 1
 

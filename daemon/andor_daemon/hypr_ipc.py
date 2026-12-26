@@ -80,9 +80,35 @@ class HyprIPC:
         except json.JSONDecodeError as exc:
             raise HyprIPCError(f"Invalid JSON from Hyprland '{command}': {raw[:120]}") from exc
 
+    @staticmethod
+    def _to_lua_dispatch(dispatcher: str, arg: str) -> str | None:
+        """Translate legacy Hyprland dispatchers to Hyprland 0.57+ Lua hl.dsp.* expressions."""
+        if dispatcher == "workspace":
+            ws = int(arg) if arg.isdigit() else json.dumps(arg)
+            return f"hl.dsp.focus({{ workspace = {ws} }})"
+        if dispatcher == "focusmonitor":
+            return f"hl.dsp.focus({{ monitor = {json.dumps(arg)} }})"
+        if dispatcher == "movetoworkspace":
+            ws = int(arg) if arg.isdigit() else json.dumps(arg)
+            return f"hl.dsp.window.move({{ workspace = {ws} }})"
+        if dispatcher == "movetoworkspacesilent":
+            if "," in arg:
+                ws_part, win_part = arg.split(",", 1)
+                ws = int(ws_part) if ws_part.isdigit() else json.dumps(ws_part)
+                return f"hl.dsp.window.move({{ workspace = {ws}, silent = true, window = {json.dumps(win_part)} }})"
+            ws = int(arg) if arg.isdigit() else json.dumps(arg)
+            return f"hl.dsp.window.move({{ workspace = {ws}, silent = true }})"
+        return None
+
     async def dispatch(self, dispatcher: str, arg: str = "") -> str:
         cmd = f"dispatch {dispatcher} {arg}".strip()
-        return await self.raw_command(cmd)
+        resp = await self.raw_command(cmd)
+        if resp.lower().startswith("ok"):
+            return resp
+        lua_expr = self._to_lua_dispatch(dispatcher, arg)
+        if lua_expr:
+            return await self.raw_command(f"dispatch {lua_expr}")
+        return resp
 
     async def keyword(self, key: str, value: str) -> str:
         return await self.raw_command(f"keyword {key} {value}")
