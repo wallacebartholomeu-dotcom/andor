@@ -62,7 +62,7 @@ class TestHudFormatters(unittest.TestCase):
     def test_single_monitor_hides_lock_and_dat_hol(self) -> None:
         st = {
             "mode": "web",
-            "mode_label": "WEB FORGE",
+            "mode_label": "DEV FORGE",
             "color_hex": "#F59E0B",
             "holo_lock": False,
             "locked_holo_ws": 4,
@@ -71,7 +71,7 @@ class TestHudFormatters(unittest.TestCase):
             "multi_monitor": False,
         }
         mode = format_hud_mode(st)
-        self.assertEqual(mode["text"], "WEB FORGE")
+        self.assertEqual(mode["text"], "DEV FORGE")
         self.assertEqual(mode["class"], "mode-web")
         self.assertNotIn("Holotable Lock", mode["tooltip"])
 

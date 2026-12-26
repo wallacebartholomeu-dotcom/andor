@@ -58,7 +58,7 @@
 - **Texto Primário:** `#E6EDF3`
 - **Texto Secundário / Rótulos:** `#8B949E`
 - **Modo `RADAR OPS` (`Super + F1` — Vermelho Imperial):** `#D9383A`
-- **Modo `WEB FORGE` (`Super + F2` — Âmbar Tático):** `#F59E0B`
+- **Modo `DEV FORGE` (`Super + F2` — Âmbar Tático):** `#F59E0B`
 - **Modo `INTEL` (`Super + F3` — Ciano Tático):** `#06B6D4`
 - **Estado `HOLOTABLE LOCK` (`Super + T` — Alerta Laranja):** `#F97316`
 
@@ -104,7 +104,7 @@ Para desacoplar scripts e modos dos nomes físicos de saída (`DP-*`, `HDMI-*`, 
 | Modo | Atalho | Cor Borda | `$MON_HOLO` (WS 4–6) | `$MON_BRIDGE` (WS 1–3) | `$MON_DATA` (WS 7–9) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **RADAR OPS** | `Super + F1` | `#D9383A` | Visualizador ASTERIX sem bordas (fullscreen/travado) | Split 50/50: IDE/Código + Terminal UDP (`tcpdump`) | Topo: Specs/Checklists; Base: Logs em tempo real |
-| **WEB FORGE** | `Super + F2` | `#F59E0B` | Browser Preview + DevTools | 100% dedicado à IDE / Google Antigravity | Topo: Docs de API; Base: Painel/Terminal Auxiliar |
+| **DEV FORGE** | `Super + F2` | `#F59E0B` | Browser Preview + DevTools | 100% dedicado à IDE / Google Antigravity / PyCharm | Topo: Docs de API; Base: Painel/Terminal Auxiliar |
 | **INTEL** | `Super + F3` | `#06B6D4` | Painel leve de telemetria / status | Navegação Internet / Intranet | Planilhas / Referências verticais |
 
 ### Semântica de `HOLOTABLE LOCK` (`Super + T`)
@@ -130,7 +130,7 @@ Para desacoplar scripts e modos dos nomes físicos de saída (`DP-*`, `HDMI-*`, 
 
 ### `andor-hud` (Waybar 24–26 px, apenas em `$MON_BRIDGE`)
 - **Esquerda:**
-  - Badge do Modo ativo (`RADAR OPS` | `WEB FORGE` | `INTEL`) com cor semântica.
+  - Badge do Modo ativo (`RADAR OPS` | `DEV FORGE` | `INTEL`) com cor semântica.
   - Badge `HOLO LOCK` (visível/destacado quando ativo).
   - Indicadores compactos dos 3 monitores e seus workspaces ativos (`[DATA:7] [HOLO:4] [BRIDGE:1]`).
 - **Direita:**

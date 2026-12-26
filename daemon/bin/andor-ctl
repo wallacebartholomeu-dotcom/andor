@@ -135,8 +135,8 @@ def build_parser() -> argparse.ArgumentParser:
     )
     sub = parser.add_subparsers(dest="command", required=True)
 
-    p_mode = sub.add_parser("mode", help="Switch Bridge Mode (radar | web | intel | cycle)")
-    p_mode.add_argument("name", choices=["radar", "web", "intel", "cycle"])
+    p_mode = sub.add_parser("mode", help="Switch Bridge Mode (radar | dev/web | intel | cycle)")
+    p_mode.add_argument("name", choices=["radar", "web", "dev", "intel", "cycle"])
     p_mode.add_argument("--force-holo", action="store_true", help="Override HOLOTABLE LOCK for this switch")
     p_mode.add_argument("--json", action="store_true", dest="as_json")
 
