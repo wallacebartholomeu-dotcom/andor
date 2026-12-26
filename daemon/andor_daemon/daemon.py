@@ -75,6 +75,7 @@ class AndorDaemon:
         self._server: asyncio.AbstractServer | None = None
         self._event_task: asyncio.Task[None] | None = None
         self._reverting_lock: bool = False
+        self._open_radar_windows: dict[str, set[str]] = {}
         self.pid_path: Path = self.socket_path.with_suffix(".pid")
         self._load_state()
 
@@ -419,6 +420,12 @@ class AndorDaemon:
             self._signal_waybar()
             return
 
+        if event_name == "closewindow":
+            addr = data.strip()
+            for addrs in self._open_radar_windows.values():
+                addrs.discard(addr)
+            return
+
         if event_name == "openwindow":
             # openwindow>>ADDRESS,WORKSPACENAME,WINDOWCLASS,WINDOWTITLE
             parts = data.split(",", 3)
@@ -426,7 +433,11 @@ class AndorDaemon:
                 addr, ws_str, win_class = parts[0], parts[1], parts[2]
                 app_label = RADAR_OPS_APPS.get(win_class)
                 if app_label:
-                    self._notify("RADAR OPS", f"{app_label} aberto no WS {ws_str}")
+                    tracked = self._open_radar_windows.setdefault(win_class, set())
+                    first_window = len(tracked) == 0
+                    tracked.add(addr)
+                    if first_window:
+                        self._notify("RADAR OPS", f"{app_label} aberto no WS {ws_str}")
 
                 if self.holo_lock and self.roles.is_multi_monitor():
                     try:

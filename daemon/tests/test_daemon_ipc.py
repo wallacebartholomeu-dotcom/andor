@@ -307,10 +307,24 @@ class TestAndorDaemonIPC(unittest.IsolatedAsyncioTestCase):
 
                 captured.clear()
                 await fake_hypr.emit_event("openwindow>>abc1,1,br.mil.decea.icea.python3,TARIS 1.0")
+                await fake_hypr.emit_event("openwindow>>abc1_dlg,1,br.mil.decea.icea.python3,Configurações")
                 await fake_hypr.emit_event("openwindow>>abc2,1,chrome-127.0.0.1__-Default,Visualizador Radar")
                 await asyncio.sleep(0.05)
-                self.assertIn(("RADAR OPS", "TARIS aberto no WS 1"), captured)
-                self.assertIn(("RADAR OPS", "AIDRA aberto no WS 1"), captured)
+                self.assertEqual(captured.count(("RADAR OPS", "TARIS aberto no WS 1")), 1)
+                self.assertEqual(captured.count(("RADAR OPS", "AIDRA aberto no WS 1")), 1)
+
+                # Closing dialog keeps TARIS active; closing main window allows notifying on next launch
+                captured.clear()
+                await fake_hypr.emit_event("closewindow>>abc1_dlg")
+                await fake_hypr.emit_event("openwindow>>abc1_dlg2,1,br.mil.decea.icea.python3,Outro Dialog")
+                await asyncio.sleep(0.05)
+                self.assertEqual(captured, [])
+
+                await fake_hypr.emit_event("closewindow>>abc1_dlg2")
+                await fake_hypr.emit_event("closewindow>>abc1")
+                await fake_hypr.emit_event("openwindow>>abc3,1,br.mil.decea.icea.python3,TARIS 1.0")
+                await asyncio.sleep(0.05)
+                self.assertEqual(captured, [("RADAR OPS", "TARIS aberto no WS 1")])
             finally:
                 await daemon.stop()
                 await fake_hypr.stop()
