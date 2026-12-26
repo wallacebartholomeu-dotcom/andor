@@ -52,6 +52,7 @@ hl.bind(mod .. " + mouse:272", hl.dsp.window.drag(),   { mouse = true })
 hl.bind(mod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true })
 
 -- Session controls
+hl.bind("CTRL + ALT + L",      hl.dsp.exec_cmd("andor-lock"))
 hl.bind(mod .. " + SHIFT + R", hl.dsp.exec_cmd("andor-reload"))
 hl.bind(mod .. " + SHIFT + E", hl.dsp.exit())
 

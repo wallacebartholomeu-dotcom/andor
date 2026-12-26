@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# ANDOR — Idempotent Wayland Screen Lock Launcher (hyprlock, ext-session-lock-v1)
+# Consumes 0 MB RAM while unlocked; prevents duplicate lockscreen instances.
+
+set -euo pipefail
+
+if pgrep -u "$(id -u)" -x hyprlock >/dev/null 2>&1; then
+  exit 0
+fi
+
+if ! command -v hyprlock >/dev/null 2>&1; then
+  if command -v notify-send >/dev/null 2>&1; then
+    notify-send -u normal -t 4000 "ANDOR LOCK" \
+      "hyprlock não instalado. Execute: sudo apt-get install -y --no-install-recommends hyprlock" \
+      >/dev/null 2>&1 || true
+  fi
+  printf '[ANDOR][ERR] hyprlock is not installed.\n' >&2
+  exit 1
+fi
+
+LOCK_CONF="${XDG_CONFIG_HOME:-${HOME}/.config}/andor/hypr/hyprlock.conf"
+if [[ -r "${LOCK_CONF}" ]]; then
+  exec hyprlock -c "${LOCK_CONF}"
+fi
+exec hyprlock

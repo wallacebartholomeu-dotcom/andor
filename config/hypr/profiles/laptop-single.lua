@@ -35,3 +35,6 @@ hl.workspace_rule({
     gaps_out = 18,
     on_created_empty = "foot --app-id=foot-scratchpad",
 })
+
+-- Auto-lock session when closing laptop lid
+hl.bind("switch:on:Lid Switch", hl.dsp.exec_cmd("andor-lock"), { locked = true })

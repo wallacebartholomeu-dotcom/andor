@@ -143,6 +143,7 @@ setup_user_configs() {
   link_with_backup "${REPO_ROOT}/daemon/bin/andor-daemon" "${HOME}/.local/bin/andor-daemon"
   link_with_backup "${REPO_ROOT}/daemon/bin/andor-ctl" "${HOME}/.local/bin/andor-ctl"
   link_with_backup "${REPO_ROOT}/scripts/andor-hud" "${HOME}/.local/bin/andor-hud"
+  link_with_backup "${REPO_ROOT}/scripts/andor-lock" "${HOME}/.local/bin/andor-lock"
   link_with_backup "${REPO_ROOT}/scripts/andor-osd" "${HOME}/.local/bin/andor-osd"
   link_with_backup "${REPO_ROOT}/scripts/andor-reload" "${HOME}/.local/bin/andor-reload"
   link_with_backup "${REPO_ROOT}/scripts/check-ram.sh" "${HOME}/.local/bin/andor-check-ram"
