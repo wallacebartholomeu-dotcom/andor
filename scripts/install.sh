@@ -14,6 +14,7 @@ SKIP_PACKAGES=false
 
 readonly CORE_PACKAGES=(
   hyprland
+  hyprlock
   xdg-desktop-portal-hyprland
   xdg-desktop-portal-gtk
   xwayland
