@@ -81,7 +81,11 @@ def format_hud_net(telemetry: dict[str, Any]) -> dict[str, str]:
     return {
         "text": f"RX {rx}  TX {tx}",
         "class": "net",
-        "tooltip": f"Download: {net.get('rx_bps', 0)} B/s\nUpload:   {net.get('tx_bps', 0)} B/s",
+        "tooltip": (
+            f"Download: {net.get('rx_bps', 0)} B/s\n"
+            f"Upload:   {net.get('tx_bps', 0)} B/s\n"
+            "Click: Wi-Fi / Network (nmtui) | Right-click: nm-connection-editor"
+        ),
     }
 
 

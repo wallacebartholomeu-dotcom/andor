@@ -12,6 +12,7 @@ from andor_daemon.hud import (
     format_hud_lock,
     format_hud_mode,
     format_hud_monitors,
+    format_hud_net,
     format_hud_sys,
 )
 
@@ -88,6 +89,9 @@ class TestHudFormatters(unittest.TestCase):
         cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
         self.assertIn("battery", cfg["modules-right"])
         self.assertEqual(cfg["battery"]["bat"], "BAT0")
+        self.assertIn("nmtui", cfg["custom/net"]["on-click"])
+        net_hud = format_hud_net({"net": {"rx_fmt": "1K", "tx_fmt": "2K", "rx_bps": 1024, "tx_bps": 2048}})
+        self.assertIn("nmtui", net_hud["tooltip"])
 
 
 if __name__ == "__main__":

@@ -55,7 +55,9 @@
   "custom/net": {
     "exec": "andor-ctl hud net",
     "return-type": "json",
-    "interval": 2
+    "interval": 2,
+    "on-click": "foot --app-id=foot-nmtui --window-size-chars=84x24 -e nmtui",
+    "on-click-right": "nm-connection-editor"
   },
 
   "custom/sys": {
