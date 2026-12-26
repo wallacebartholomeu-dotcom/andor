@@ -301,17 +301,35 @@ class TestAndorDaemonIPC(unittest.IsolatedAsyncioTestCase):
             await asyncio.sleep(0.05)
 
             try:
-                await self._send_daemon(daemon_sock, {"cmd": "mode", "value": "web"})
-                self.assertIn(("ANDOR MODE", "WEB FORGE"), captured)
+                # 'dev' alias maps to 'web' (DEV FORGE) without hex in notification
+                resp = await self._send_daemon(daemon_sock, {"cmd": "mode", "value": "dev"})
+                self.assertTrue(resp["ok"])
+                self.assertEqual(resp["status"]["mode_label"], "DEV FORGE")
+                self.assertIn(("ANDOR MODE", "DEV FORGE"), captured)
                 self.assertFalse(any("#" in body for _, body in captured))
 
+                # Currently on WS 2 (DEV FORGE): opening TARIS/AIDRA (WS 1) and Chrome/Firefox (WS 3) notifies
                 captured.clear()
                 await fake_hypr.emit_event("openwindow>>abc1,1,br.mil.decea.icea.python3,TARIS 1.0")
                 await fake_hypr.emit_event("openwindow>>abc1_dlg,1,br.mil.decea.icea.python3,Configurações")
                 await fake_hypr.emit_event("openwindow>>abc2,1,chrome-127.0.0.1__-Default,Visualizador Radar")
+                await fake_hypr.emit_event("openwindow>>abc3,3,google-chrome,Google Chrome")
+                await fake_hypr.emit_event("openwindow>>abc4,3,firefox_firefox,Mozilla Firefox")
+                # Opening PyCharm on WS 2 while already on WS 2 suppresses redundant toast
+                await fake_hypr.emit_event("openwindow>>abc5,2,jetbrains-pycharm,PyCharm")
                 await asyncio.sleep(0.05)
                 self.assertEqual(captured.count(("RADAR OPS", "TARIS aberto no WS 1")), 1)
                 self.assertEqual(captured.count(("RADAR OPS", "AIDRA aberto no WS 1")), 1)
+                self.assertEqual(captured.count(("INTEL", "Chrome aberto no WS 3")), 1)
+                self.assertEqual(captured.count(("INTEL", "Firefox aberto no WS 3")), 1)
+                self.assertNotIn(("DEV FORGE", "PyCharm aberto no WS 2"), captured)
+
+                # Switch to WS 3 (INTEL): opening Antigravity on WS 2 notifies
+                captured.clear()
+                await fake_hypr.emit_event("workspacev2>>3,3")
+                await fake_hypr.emit_event("openwindow>>abc6,2,antigravity-app,Antigravity")
+                await asyncio.sleep(0.05)
+                self.assertEqual(captured, [("DEV FORGE", "Antigravity aberto no WS 2")])
 
                 # Closing dialog keeps TARIS active; closing main window allows notifying on next launch
                 captured.clear()
@@ -322,7 +340,7 @@ class TestAndorDaemonIPC(unittest.IsolatedAsyncioTestCase):
 
                 await fake_hypr.emit_event("closewindow>>abc1_dlg2")
                 await fake_hypr.emit_event("closewindow>>abc1")
-                await fake_hypr.emit_event("openwindow>>abc3,1,br.mil.decea.icea.python3,TARIS 1.0")
+                await fake_hypr.emit_event("openwindow>>abc7,1,br.mil.decea.icea.python3,TARIS 1.0")
                 await asyncio.sleep(0.05)
                 self.assertEqual(captured, [("RADAR OPS", "TARIS aberto no WS 1")])
             finally:

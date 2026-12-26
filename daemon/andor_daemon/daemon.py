@@ -25,10 +25,19 @@ from .telemetry import TelemetryCollector
 
 LOG = logging.getLogger("andor-daemon")
 
-# Window classes routed silently to RADAR OPS that trigger a mako confirmation toast
-RADAR_OPS_APPS: dict[str, str] = {
-    "br.mil.decea.icea.python3": "TARIS",
-    "chrome-127.0.0.1__-Default": "AIDRA",
+# Window classes routed silently to dedicated mode workspaces (triggers mako toast on first window)
+ROUTED_APPS: dict[str, tuple[str, str]] = {
+    "br.mil.decea.icea.python3": ("RADAR OPS", "TARIS"),
+    "chrome-127.0.0.1__-Default": ("RADAR OPS", "AIDRA"),
+    "antigravity-app": ("DEV FORGE", "Antigravity"),
+    "jetbrains-pycharm": ("DEV FORGE", "PyCharm"),
+    "google-chrome": ("INTEL", "Chrome"),
+    "firefox_firefox": ("INTEL", "Firefox"),
+    "firefox": ("INTEL", "Firefox"),
+}
+
+MODE_ALIASES: dict[str, str] = {
+    "dev": "web",
 }
 
 
@@ -75,7 +84,8 @@ class AndorDaemon:
         self._server: asyncio.AbstractServer | None = None
         self._event_task: asyncio.Task[None] | None = None
         self._reverting_lock: bool = False
-        self._open_radar_windows: dict[str, set[str]] = {}
+        self._open_routed_windows: dict[str, set[str]] = {}
+        self._active_ws: int | None = None
         self.pid_path: Path = self.socket_path.with_suffix(".pid")
         self._load_state()
 
@@ -180,6 +190,8 @@ class AndorDaemon:
             ws_id = ws.get("id")
             if name and isinstance(ws_id, int):
                 self.monitor_workspaces[name] = ws_id
+                if mon.get("focused") or len(monitors) == 1:
+                    self._active_ws = ws_id
         return self.roles
 
     def _current_bridge_ws(self) -> int:
@@ -194,10 +206,11 @@ class AndorDaemon:
 
     async def apply_mode(self, mode_id: str, force_holo: bool = False) -> dict[str, Any]:
         mode_key = mode_id.lower().strip()
+        mode_key = MODE_ALIASES.get(mode_key, mode_key)
         if mode_key == "cycle":
             mode_key = NEXT_MODE.get(self.mode_id, DEFAULT_MODE_ID)
         if mode_key not in MODES:
-            return {"ok": False, "error": f"Unknown mode '{mode_id}'. Valid: {', '.join(MODES)}, cycle"}
+            return {"ok": False, "error": f"Unknown mode '{mode_id}'. Valid: {', '.join(MODES)}, dev, cycle"}
 
         mode = MODES[mode_key]
         self.mode_id = mode.id
@@ -219,6 +232,7 @@ class AndorDaemon:
             else:
                 # Single-screen laptop dev: switch to the mode's primary bridge workspace
                 await self.hypr.dispatch("workspace", str(mode.bridge_ws))
+            self._active_ws = mode.bridge_ws
         except HyprIPCError as exc:
             return {"ok": False, "error": str(exc)}
 
@@ -405,6 +419,7 @@ class AndorDaemon:
                 except ValueError:
                     return
                 self.monitor_workspaces[mon_name] = ws_id
+                self._active_ws = ws_id
                 await self._enforce_holo_lock_ws(mon_name, ws_id)
                 self._signal_waybar()
             return
@@ -415,6 +430,7 @@ class AndorDaemon:
                 ws_id = int(parts[0])
             except ValueError:
                 return
+            self._active_ws = ws_id
             if self.holo_lock and self.roles.is_multi_monitor() and ws_id in HOLO_WS_RANGE and ws_id != self.locked_holo_ws:
                 await self._enforce_holo_lock_ws(self.roles.holo, ws_id)
             self._signal_waybar()
@@ -422,7 +438,7 @@ class AndorDaemon:
 
         if event_name == "closewindow":
             addr = data.strip()
-            for addrs in self._open_radar_windows.values():
+            for addrs in self._open_routed_windows.values():
                 addrs.discard(addr)
             return
 
@@ -431,13 +447,19 @@ class AndorDaemon:
             parts = data.split(",", 3)
             if len(parts) >= 3:
                 addr, ws_str, win_class = parts[0], parts[1], parts[2]
-                app_label = RADAR_OPS_APPS.get(win_class)
-                if app_label:
-                    tracked = self._open_radar_windows.setdefault(win_class, set())
+                routed = ROUTED_APPS.get(win_class)
+                if routed:
+                    mode_label, app_label = routed
+                    tracked = self._open_routed_windows.setdefault(win_class, set())
                     first_window = len(tracked) == 0
                     tracked.add(addr)
-                    if first_window:
-                        self._notify("RADAR OPS", f"{app_label} aberto no WS {ws_str}")
+                    already_here = (
+                        not self.roles.is_multi_monitor()
+                        and self._active_ws is not None
+                        and ws_str == str(self._active_ws)
+                    )
+                    if first_window and not already_here:
+                        self._notify(mode_label, f"{app_label} aberto no WS {ws_str}")
 
                 if self.holo_lock and self.roles.is_multi_monitor():
                     try:

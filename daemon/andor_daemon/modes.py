@@ -41,13 +41,13 @@ MODES: dict[str, BridgeMode] = {
     ),
     "web": BridgeMode(
         id="web",
-        label="WEB FORGE",
+        label="DEV FORGE",
         color_hex="#F59E0B",
         border_rgba="rgba(F59E0Bff)",
         bridge_ws=2,
         holo_ws=5,
         data_ws=8,
-        description="Browser preview + DevTools on Holotable; 100% IDE on Bridge; API docs/AI on Datapad.",
+        description="Google Antigravity & PyCharm on Bridge; browser preview/DevTools on Holotable; docs/terminal on Datapad.",
     ),
     "intel": BridgeMode(
         id="intel",

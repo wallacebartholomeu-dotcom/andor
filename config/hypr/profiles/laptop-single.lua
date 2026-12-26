@@ -39,7 +39,8 @@ hl.workspace_rule({
 -- Auto-lock session when closing laptop lid
 hl.bind("switch:on:Lid Switch", hl.dsp.exec_cmd("andor-lock"), { locked = true })
 
--- Route TARIS and AIDRA silently to RADAR OPS (WS 1); andor-daemon notifies via mako
+-- Route core apps silently to their dedicated Bridge Mode workspaces; andor-daemon notifies via mako
+-- WS 1: RADAR OPS (TARIS, AIDRA)
 hl.window_rule({
     name = "radar-ops-taris",
     match = { class = "^br\\.mil\\.decea\\.icea\\.python3$" },
@@ -50,4 +51,30 @@ hl.window_rule({
     name = "radar-ops-aidra",
     match = { class = "^chrome-127\\.0\\.0\\.1__-Default$" },
     workspace = "1 silent",
+})
+
+-- WS 2: DEV FORGE (Google Antigravity, PyCharm)
+hl.window_rule({
+    name = "dev-forge-antigravity",
+    match = { class = "^antigravity-app$" },
+    workspace = "2 silent",
+})
+
+hl.window_rule({
+    name = "dev-forge-pycharm",
+    match = { class = "^jetbrains-pycharm$" },
+    workspace = "2 silent",
+})
+
+-- WS 3: INTEL (Google Chrome, Firefox — does not collide with AIDRA chrome-127.0.0.1__-Default)
+hl.window_rule({
+    name = "intel-chrome",
+    match = { class = "^google-chrome$" },
+    workspace = "3 silent",
+})
+
+hl.window_rule({
+    name = "intel-firefox",
+    match = { class = "^(firefox_firefox|firefox)$" },
+    workspace = "3 silent",
 })
