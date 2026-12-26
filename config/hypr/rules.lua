@@ -39,3 +39,10 @@ hl.window_rule({
     float = true,
     center = true,
 })
+
+hl.window_rule({
+    name = "float-network-tools",
+    match = { class = "^(foot-nmtui|nm-connection-editor)$" },
+    float = true,
+    center = true,
+})

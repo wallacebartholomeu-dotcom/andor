@@ -36,6 +36,7 @@ tooltip label {
 #custom-monitors,
 #custom-net,
 #custom-sys,
+#custom-disk,
 #battery,
 #custom-cups,
 #custom-clock {
@@ -131,7 +132,8 @@ tooltip label {
   color: #cbd5e1;
 }
 
-#custom-sys.warn {
+#custom-sys.warn,
+#custom-disk.warn {
   color: #0B0E14;
   background-color: #D9383A;
   border-color: #D9383A;

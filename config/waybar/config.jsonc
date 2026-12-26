@@ -16,6 +16,7 @@
   "modules-right": [
     "custom/net",
     "custom/sys",
+    "custom/disk",
     "battery",
     "custom/cups",
     "custom/clock"
@@ -55,13 +56,21 @@
   "custom/net": {
     "exec": "andor-ctl hud net",
     "return-type": "json",
-    "interval": 2
+    "interval": 2,
+    "on-click": "foot --app-id=foot-nmtui --window-size-chars=84x24 -e nmtui",
+    "on-click-right": "nm-connection-editor"
   },
 
   "custom/sys": {
     "exec": "andor-ctl hud sys",
     "return-type": "json",
     "interval": 3
+  },
+
+  "custom/disk": {
+    "exec": "andor-ctl hud disk",
+    "return-type": "json",
+    "interval": 15
   },
 
   "battery": {

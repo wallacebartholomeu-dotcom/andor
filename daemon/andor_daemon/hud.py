@@ -38,12 +38,12 @@ def format_hud_lock(status: dict[str, Any]) -> dict[str, str]:
         return {
             "text": f"LOCK:{ws}",
             "class": "locked",
-            "tooltip": f"HOLOTABLE LOCKED on WS {ws} (Super+T to unlock)",
+            "tooltip": f"HOLOTABLE LOCKED on WS {ws} (Super+L to unlock)",
         }
     return {
         "text": "HOLO:FREE",
         "class": "unlocked",
-        "tooltip": "Holotable unlocked (Super+T to lock)",
+        "tooltip": "Holotable unlocked (Super+L to lock)",
     }
 
 
@@ -81,7 +81,11 @@ def format_hud_net(telemetry: dict[str, Any]) -> dict[str, str]:
     return {
         "text": f"RX {rx}  TX {tx}",
         "class": "net",
-        "tooltip": f"Download: {net.get('rx_bps', 0)} B/s\nUpload:   {net.get('tx_bps', 0)} B/s",
+        "tooltip": (
+            f"Download: {net.get('rx_bps', 0)} B/s\n"
+            f"Upload:   {net.get('tx_bps', 0)} B/s\n"
+            "Click: Wi-Fi / Network (nmtui) | Right-click: nm-connection-editor"
+        ),
     }
 
 
@@ -96,6 +100,25 @@ def format_hud_sys(telemetry: dict[str, Any]) -> dict[str, str]:
         "text": f"CPU {cpu:.0f}%  RAM {used_gb:.1f}G",
         "class": cls,
         "tooltip": f"CPU: {cpu:.1f}%\nRAM: {used_gb:.2f} / {total_gb:.2f} GiB ({used_pct:.1f}%)",
+    }
+
+
+def format_hud_disk(telemetry: dict[str, Any]) -> dict[str, str]:
+    disk = telemetry.get("disk") or {}
+    mount = str(disk.get("mount", "/"))
+    used_gb = float(disk.get("used_gb", 0.0))
+    avail_gb = float(disk.get("avail_gb", 0.0))
+    total_gb = float(disk.get("total_gb", 0.0))
+    used_pct = float(disk.get("used_pct", 0.0))
+    cls = "warn" if used_pct >= 85.0 else "normal"
+    return {
+        "text": f"DSK {used_gb:.0f}/{total_gb:.0f}G {used_pct:.0f}%",
+        "class": cls,
+        "tooltip": (
+            f"Mount: {mount}\n"
+            f"Used:  {used_gb:.1f} / {total_gb:.1f} GiB ({used_pct:.1f}%)\n"
+            f"Avail: {avail_gb:.1f} GiB"
+        ),
     }
 
 
