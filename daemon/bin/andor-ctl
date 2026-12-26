@@ -192,7 +192,10 @@ def main(argv: list[str] | None = None) -> int:
 
     if "status" in resp:
         st = resp["status"]
-        lock_txt = f"LOCKED(WS {st['locked_holo_ws']})" if st["holo_lock"] else "UNLOCKED"
+        if not st.get("multi_monitor"):
+            lock_txt = "DISABLED(single-monitor)"
+        else:
+            lock_txt = f"LOCKED(WS {st['locked_holo_ws']})" if st["holo_lock"] else "UNLOCKED"
         roles = st["roles"]
         print(
             f"MODE={st['mode_label']} ({st['color_hex']}) | "

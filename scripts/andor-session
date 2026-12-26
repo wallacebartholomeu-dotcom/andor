@@ -15,6 +15,13 @@ export MOZ_ENABLE_WAYLAND=1
 export ELECTRON_OZONE_PLATFORM_HINT=auto
 export PATH="${HOME}/.local/bin:${PATH}"
 
+# Optional machine-specific environment overrides (never committed; e.g. AQ_DRM_DEVICES on hybrid-GPU laptops)
+ANDOR_LOCAL_ENV="${XDG_CONFIG_HOME:-${HOME}/.config}/andor/env"
+if [[ -r "${ANDOR_LOCAL_ENV}" ]]; then
+  # shellcheck disable=SC1090
+  source "${ANDOR_LOCAL_ENV}"
+fi
+
 STATE_DIR="${XDG_STATE_HOME:-${HOME}/.local/state}/andor"
 mkdir -p "${STATE_DIR}"
 

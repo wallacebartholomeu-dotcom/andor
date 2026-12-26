@@ -4,9 +4,10 @@
 > Início sugerido de nova conversa: *"Leia `docs/KNOWLEDGE_EXPORT.md`, `AGENTS.md` e `SPEC.md` e vamos implementar a branch `feat/laptop-single-profile`."*
 
 ## 1. Estado do projeto
-- Fase 1 completa em `main` (`6ad0063`, publicado em `github.com/wallacebartholomeu-dotcom/andor`).
-- Testes do daemon: 14/14 OK (`cd daemon && PYTHONPATH=. python3 -m unittest discover -s tests`).
-- Fase 2 iniciada: calibração dos 3 monitores no PC final (Milestone 2.1, pendente).
+- Fase 1 completa em `main` (`github.com/wallacebartholomeu-dotcom/andor`).
+- Perfil mono-tela `laptop-single` implementado e validado em boot real no `almeida-defensor` (Ubuntu 26.04.1 LTS), incluindo OSD leve (`scripts/andor-osd`), scratchpad ABNT2 (`code:49`), HUD com `BAT0` sem `DAT`/`HOL` e guia de bolso [ANDOR_ATALHOS_CELULAR.pdf](ANDOR_ATALHOS_CELULAR.pdf).
+- Testes do daemon: 17/17 OK (`cd daemon && PYTHONPATH=. python3 -m unittest discover -s tests`).
+- Fase 2 pendente: calibração dos 3 monitores no PC final (Milestone 2.1).
 
 ## 2. Decisões travadas
 | Tema | Decisão |
@@ -39,7 +40,9 @@
 4. `VGA-1` sem EDID cai em `1024x768`; forçar modo (modeline `1920x1080` ou `video=VGA-1:1920x1080@60`). Sintaxe `modeline` aceita por `--verify-config`, **ainda não validada em runtime**.
 5. Mapeamento físico observado: HOLOTABLE=`HDMI-A-1`, BRIDGE=`VGA-1`, DATAPAD=`DVI-D-1` (retrato; testar `transform` 1 vs 3). Teste live pendente: `hyprctl --batch "keyword monitor ..."`.
 6. Rodar testes: `unittest discover` precisa de `PYTHONPATH=.` dentro de `daemon/`.
-7. **GPU híbrida no `almeida-defensor`:** `card0` é `amdgpu` (sem tela) e `card1` é `i915` (com `eDP-1`). Se o Hyprland escolher a GPU errada ou sofrer atraso/fallback no boot, fixar `AQ_DRM_DEVICES=/dev/dri/by-path/pci-0000:00:02.0-card` (usar `by-path` estável em vez de `/dev/dri/card1`).
+7. **GPU híbrida no `almeida-defensor`:** `card0` é `amdgpu` (sem KMS) e `card1` é `i915` (com `eDP-1`). O Aquamarine `0.16.0` **já ignora automaticamente** `card0` e seleciona `card1`. **Nunca** passar `/dev/dri/by-path/pci-0000:00:02.0-card` em `AQ_DRM_DEVICES`, pois o Aquamarine faz split por `:` e corrompe o caminho (se um dia precisar fixar GPU, usar `readlink -f` para `/dev/dri/cardN`).
+8. **`brightnessctl` sem root no Ubuntu 26.04:** instalar com `--no-install-recommends` pula `brightness-udev`, gerando `Permission denied` em `/sys/class/backlight/*/brightness`. Instalar `brightness-udev` e incluir o usuário no grupo `video`.
+9. **ABNT2 (`br`) vs `us` no scratchpad:** a tecla abaixo do `Esc` emite `apostrophe` em `br` e `grave` em `us`; usar keycode físico `code:49` em `keybinds.lua`.
 
 ## 5. Perfil mono-tela (`laptop-single`) — especificação
 Mesmo repositório, novo perfil (não fork), **genérico** (sem fixar resolução hardcoded — usar `preferred` e adaptar layout à tela ativa).
@@ -51,7 +54,7 @@ Mesmo repositório, novo perfil (não fork), **genérico** (sem fixar resoluçã
   - Layout para telas compactas (ex.: `1366x768`): monocle/maximizado rápido (`Super+M`) + scratchpad (`special workspace`) do `foot`.
   - Teclas Fn: brilho (`brightnessctl` sobre `intel_backlight`, instalar com aprovação `sudo`), volume (`wpctl`); tampa/suspensão opcional.
 - **Verificação:** `--verify-config`, testes unitários dos modos sem multi-monitor, boot real na sessão ANDOR no `almeida-defensor` (checar GPU ativa via `hyprctl monitors`/log) e `andor-check-ram` < 200 MB (esperado ~150–170 MB).
-- **Ganho esperado:** libera ~500–800 MB de RAM frente ao GNOME completo (estimativa; medir antes/depois com `free -m`).
+- **Ganho medido no `almeida-defensor` (`free -m`):** GNOME (`2267 MiB` RAM + `1280 MiB` swap, `5030 MiB` available) → ANDOR (`1501 MiB` RAM + `0 MiB` swap, `5795 MiB` available): **−766 MiB RAM usada e −1280 MiB swap**. Layer audit: `202.32 MB PSS` (`Hyprland` 102.7 MB, 3× `xdg-desktop-portal*` 41.9 MB, `waybar` 28.0 MB, `andor-daemon` 15.7 MB).
 
 ## 6. Perfil do usuário e convenções
 - Engenheiro sênior, português técnico e direto; regras completas em `AGENTS.md`.
@@ -62,5 +65,5 @@ Mesmo repositório, novo perfil (não fork), **genérico** (sem fixar resoluçã
 
 ## 7. Backlog imediato
 1. `feat/pc-final-calibration` (2.1): validar teste live de monitores e incorporar em `detect-monitors.sh` (VGA 1080p, transform do DATAPAD, mapeamento por papel).
-2. `feat/laptop-single-profile`: seção 5.
-3. 2.2 e 2.3 conforme `PLAN.md`.
+2. `feat/bridge-modes-full` (2.2) e `feat/hud-tactical-polish` (2.3) conforme `PLAN.md`.
+*(Concluído: `feat/laptop-single-profile` — seção 5.)*

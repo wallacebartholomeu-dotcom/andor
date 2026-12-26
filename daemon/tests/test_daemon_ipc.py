@@ -148,6 +148,81 @@ class TestAndorDaemonIPC(unittest.IsolatedAsyncioTestCase):
                 await daemon.stop()
                 await fake_hypr.stop()
 
+    async def test_single_monitor_modes_and_holotable_lock_disabled(self) -> None:
+        monitors = [
+            {"name": "eDP-1", "x": 0, "y": 0, "width": 1366, "height": 768, "transform": 0, "activeWorkspace": {"id": 1}},
+        ]
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            fake_hypr = FakeHyprlandServer(tmp_path, monitors)
+            await fake_hypr.start()
+
+            ipc = HyprIPC(cmd_socket=fake_hypr.cmd_path, event_socket=fake_hypr.evt_path)
+            daemon_sock = tmp_path / "daemon.sock"
+            state_path = tmp_path / "state.json"
+            # Pre-seed stale holo_lock=True from a previous 3-monitor session
+            state_path.write_text(json.dumps({"mode": "intel", "holo_lock": True, "locked_holo_ws": 4}), encoding="utf-8")
+
+            daemon = AndorDaemon(
+                hypr=ipc,
+                socket_path=daemon_sock,
+                state_path=state_path,
+                roles_path=tmp_path / "nonexistent.json",
+                notify_enabled=False,
+            )
+            await daemon.start()
+            await asyncio.sleep(0.05)
+
+            try:
+                # 1. Stale holo_lock must be cleared in single-monitor mode
+                st_resp = await self._send_daemon(daemon_sock, {"cmd": "status"})
+                self.assertTrue(st_resp["ok"])
+                self.assertFalse(st_resp["status"]["multi_monitor"])
+                self.assertFalse(st_resp["status"]["holo_lock"])
+                self.assertIsNone(st_resp["status"]["workspaces"]["holo"])
+                self.assertIsNone(st_resp["status"]["workspaces"]["data"])
+
+                # 2. Modes anchor directly to WS 1/2/3 without focusmonitor
+                for mode_id, expected_ws, expected_rgba in (
+                    ("radar", 1, "rgba(D9383Aff)"),
+                    ("web", 2, "rgba(F59E0Bff)"),
+                    ("intel", 3, "rgba(06B6D4ff)"),
+                ):
+                    fake_hypr.commands.clear()
+                    resp = await self._send_daemon(daemon_sock, {"cmd": "mode", "value": mode_id})
+                    self.assertTrue(resp["ok"])
+                    self.assertEqual(resp["status"]["mode"], mode_id)
+                    self.assertIn(f"keyword general:col.active_border {expected_rgba}", fake_hypr.commands)
+                    self.assertIn(f"dispatch workspace {expected_ws}", fake_hypr.commands)
+                    self.assertFalse(any(c.startswith("dispatch focusmonitor") for c in fake_hypr.commands))
+
+                # 3. Attempting to enable HOLOTABLE LOCK is a safe no-op in single-monitor mode
+                lock_resp = await self._send_daemon(daemon_sock, {"cmd": "lock", "value": "on"})
+                self.assertTrue(lock_resp["ok"])
+                self.assertTrue(lock_resp["disabled"])
+                self.assertEqual(lock_resp["reason"], "SINGLE_MONITOR")
+                self.assertFalse(lock_resp["status"]["holo_lock"])
+
+                # 4. Workspaces 4..6 and window moves remain completely unrestricted
+                fake_hypr.commands.clear()
+                ws5 = await self._send_daemon(daemon_sock, {"cmd": "ws", "value": 5})
+                self.assertTrue(ws5["ok"])
+                self.assertIn("dispatch workspace 5", fake_hypr.commands)
+
+                mws4 = await self._send_daemon(daemon_sock, {"cmd": "move_ws", "value": 4})
+                self.assertTrue(mws4["ok"])
+                self.assertIn("dispatch movetoworkspace 4", fake_hypr.commands)
+
+                # 5. External openwindow on WS 4 does not redirect windows
+                fake_hypr.commands.clear()
+                await fake_hypr.emit_event("openwindow>>deadbeef,4,foot,Terminal")
+                await asyncio.sleep(0.05)
+                self.assertFalse(any("movetoworkspacesilent" in c for c in fake_hypr.commands))
+            finally:
+                await daemon.stop()
+                await fake_hypr.stop()
+
 
 if __name__ == "__main__":
     unittest.main()

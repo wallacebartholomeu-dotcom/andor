@@ -36,6 +36,7 @@ tooltip label {
 #custom-monitors,
 #custom-net,
 #custom-sys,
+#battery,
 #custom-cups,
 #custom-clock {
   background-color: #151A23;
@@ -82,6 +83,14 @@ tooltip label {
   font-weight: bold;
 }
 
+#custom-hololock.hidden,
+#custom-monitors.hidden {
+  padding: 0;
+  margin: 0;
+  border: none;
+  background-color: transparent;
+}
+
 /* 3-Monitor Role Matrix */
 #custom-monitors {
   color: #8B949E;
@@ -123,6 +132,31 @@ tooltip label {
 }
 
 #custom-sys.warn {
+  color: #0B0E14;
+  background-color: #D9383A;
+  border-color: #D9383A;
+  font-weight: bold;
+}
+
+/* Battery (BAT0 — auto-hidden by Waybar on desktops without battery) */
+#battery {
+  color: #E6EDF3;
+}
+
+#battery.charging,
+#battery.plugged {
+  color: #06B6D4;
+  border-color: #06B6D4;
+}
+
+#battery.warning:not(.charging) {
+  color: #0B0E14;
+  background-color: #F59E0B;
+  border-color: #F59E0B;
+  font-weight: bold;
+}
+
+#battery.critical:not(.charging) {
   color: #0B0E14;
   background-color: #D9383A;
   border-color: #D9383A;

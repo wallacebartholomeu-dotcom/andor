@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
 import unittest
 
 from andor_daemon.hud import (
@@ -54,6 +56,38 @@ class TestHudFormatters(unittest.TestCase):
         self.assertEqual(warn["class"], "warn")
         clk = format_hud_clock({"clock": {"local": "10:40", "local_sec": "10:40:12", "zulu": "13:40Z", "date": "2026-12-02"}})
         self.assertEqual(clk["text"], "10:40 · 13:40Z")
+
+    def test_single_monitor_hides_lock_and_dat_hol(self) -> None:
+        st = {
+            "mode": "web",
+            "mode_label": "WEB FORGE",
+            "color_hex": "#F59E0B",
+            "holo_lock": False,
+            "locked_holo_ws": 4,
+            "roles": {"bridge": "eDP-1", "holo": None, "data": None},
+            "workspaces": {"bridge": 2, "holo": None, "data": None},
+            "multi_monitor": False,
+        }
+        mode = format_hud_mode(st)
+        self.assertEqual(mode["text"], "WEB FORGE")
+        self.assertEqual(mode["class"], "mode-web")
+        self.assertNotIn("Holotable Lock", mode["tooltip"])
+
+        lock = format_hud_lock(st)
+        self.assertEqual(lock["text"], "")
+        self.assertEqual(lock["class"], "hidden")
+
+        mons = format_hud_monitors(st)
+        self.assertEqual(mons["text"], "")
+        self.assertEqual(mons["class"], "hidden")
+        self.assertNotIn("DAT", mons["text"])
+        self.assertNotIn("HOL", mons["text"])
+
+    def test_waybar_config_contains_battery_bat0(self) -> None:
+        cfg_path = Path(__file__).resolve().parents[2] / "config" / "waybar" / "config.jsonc"
+        cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
+        self.assertIn("battery", cfg["modules-right"])
+        self.assertEqual(cfg["battery"]["bat"], "BAT0")
 
 
 if __name__ == "__main__":
