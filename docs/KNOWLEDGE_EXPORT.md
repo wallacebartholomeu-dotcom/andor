@@ -4,9 +4,10 @@
 > Início sugerido de nova conversa: *"Leia `docs/KNOWLEDGE_EXPORT.md`, `AGENTS.md` e `SPEC.md` e vamos implementar a branch `feat/laptop-single-profile`."*
 
 ## 1. Estado do projeto
-- Fase 1 completa em `main` (`6ad0063`, publicado em `github.com/wallacebartholomeu-dotcom/andor`).
-- Testes do daemon: 14/14 OK (`cd daemon && PYTHONPATH=. python3 -m unittest discover -s tests`).
-- Fase 2 iniciada: calibração dos 3 monitores no PC final (Milestone 2.1, pendente).
+- Fase 1 completa em `main` (`github.com/wallacebartholomeu-dotcom/andor`).
+- Perfil mono-tela `laptop-single` implementado e validado em boot real no `almeida-defensor` (Ubuntu 26.04.1 LTS), incluindo OSD leve (`scripts/andor-osd`), scratchpad ABNT2 (`code:49`), HUD com `BAT0` sem `DAT`/`HOL` e guia de bolso [ANDOR_ATALHOS_CELULAR.pdf](ANDOR_ATALHOS_CELULAR.pdf).
+- Testes do daemon: 17/17 OK (`cd daemon && PYTHONPATH=. python3 -m unittest discover -s tests`).
+- Fase 2 pendente: calibração dos 3 monitores no PC final (Milestone 2.1).
 
 ## 2. Decisões travadas
 | Tema | Decisão |
@@ -64,5 +65,5 @@ Mesmo repositório, novo perfil (não fork), **genérico** (sem fixar resoluçã
 
 ## 7. Backlog imediato
 1. `feat/pc-final-calibration` (2.1): validar teste live de monitores e incorporar em `detect-monitors.sh` (VGA 1080p, transform do DATAPAD, mapeamento por papel).
-2. `feat/laptop-single-profile`: seção 5.
-3. 2.2 e 2.3 conforme `PLAN.md`.
+2. `feat/bridge-modes-full` (2.2) e `feat/hud-tactical-polish` (2.3) conforme `PLAN.md`.
+*(Concluído: `feat/laptop-single-profile` — seção 5.)*
