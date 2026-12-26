@@ -16,14 +16,22 @@ def format_hud_mode(status: dict[str, Any]) -> dict[str, str]:
     mode = str(status.get("mode", "intel"))
     label = str(status.get("mode_label", "INTEL"))
     color = str(status.get("color_hex", "#06B6D4"))
+    hint = (
+        "Click: cycle mode | Right-click: toggle Holotable Lock"
+        if status.get("multi_monitor")
+        else "Click: cycle mode"
+    )
     return {
         "text": label,
         "class": f"mode-{mode}",
-        "tooltip": f"Active Bridge Mode: {label} ({color})\nClick: cycle mode | Right-click: toggle Holotable Lock",
+        "tooltip": f"Active Bridge Mode: {label} ({color})\n{hint}",
     }
 
 
 def format_hud_lock(status: dict[str, Any]) -> dict[str, str]:
+    if not status.get("multi_monitor"):
+        return {"text": "", "class": "hidden", "tooltip": ""}
+
     locked = bool(status.get("holo_lock", False))
     ws = status.get("locked_holo_ws", 4)
     if locked:
@@ -40,6 +48,9 @@ def format_hud_lock(status: dict[str, Any]) -> dict[str, str]:
 
 
 def format_hud_monitors(status: dict[str, Any]) -> dict[str, str]:
+    if not status.get("multi_monitor"):
+        return {"text": "", "class": "hidden", "tooltip": ""}
+
     roles = status.get("roles") or {}
     ws = status.get("workspaces") or {}
 
@@ -56,10 +67,9 @@ def format_hud_monitors(status: dict[str, Any]) -> dict[str, str]:
         f"HOLOTABLE:      {roles.get('holo') or 'disconnected'} (WS {ws.get('holo')})",
         f"BRIDGE CONSOLE: {roles.get('bridge') or 'disconnected'} (WS {ws.get('bridge')})",
     ]
-    cls = "multi" if status.get("multi_monitor") else "single"
     return {
         "text": text,
-        "class": cls,
+        "class": "multi",
         "tooltip": "\n".join(tooltip_lines),
     }
 

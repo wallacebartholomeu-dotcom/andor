@@ -16,6 +16,7 @@
   "modules-right": [
     "custom/net",
     "custom/sys",
+    "battery",
     "custom/cups",
     "custom/clock"
   ],
@@ -61,6 +62,21 @@
     "exec": "andor-ctl hud sys",
     "return-type": "json",
     "interval": 3
+  },
+
+  "battery": {
+    "bat": "BAT0",
+    "adapter": "AC",
+    "interval": 15,
+    "states": {
+      "warning": 25,
+      "critical": 15
+    },
+    "format": "BAT {capacity}%",
+    "format-charging": "BAT+{capacity}%",
+    "format-plugged": "AC {capacity}%",
+    "format-full": "BAT {capacity}%",
+    "tooltip-format": "{timeTo}\nPower: {power:.1f}W ({capacity}%)"
   },
 
   "custom/cups": {

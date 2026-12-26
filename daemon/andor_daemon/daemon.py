@@ -164,6 +164,8 @@ class AndorDaemon:
             return self.roles
 
         self.roles = resolve_monitor_roles(monitors, self.roles_path)
+        if not self.roles.is_multi_monitor() and self.holo_lock:
+            self.holo_lock = False
         self.monitor_workspaces.clear()
         for mon in monitors:
             name = str(mon.get("name", ""))
@@ -230,6 +232,17 @@ class AndorDaemon:
             return {"ok": False, "error": f"Invalid lock action '{action}'. Use on|off|toggle."}
 
         await self.refresh_monitors()
+        if not self.roles.is_multi_monitor():
+            self.holo_lock = False
+            self._save_state()
+            self._signal_waybar()
+            return {
+                "ok": True,
+                "disabled": True,
+                "reason": "SINGLE_MONITOR",
+                "status": self.get_status(),
+            }
+
         self.holo_lock = new_state
         if self.holo_lock:
             self.locked_holo_ws = self._current_holo_ws()
@@ -241,7 +254,7 @@ class AndorDaemon:
         return {"ok": True, "status": self.get_status()}
 
     def _is_blocked_by_holo_lock(self, ws_id: int) -> bool:
-        if not self.holo_lock:
+        if not self.holo_lock or not self.roles.is_multi_monitor():
             return False
         return ws_id in HOLO_WS_RANGE and ws_id != self.locked_holo_ws
 
@@ -262,7 +275,7 @@ class AndorDaemon:
             }
 
         # Also block moving windows into the locked Holotable workspace itself
-        if move_window and self.holo_lock and ws_id in HOLO_WS_RANGE:
+        if move_window and self.holo_lock and self.roles.is_multi_monitor() and ws_id in HOLO_WS_RANGE:
             self._notify(
                 "HOLOTABLE LOCKED",
                 f"Blocked moving window to Holotable WS {ws_id}. Press Super+T to unlock.",
@@ -285,21 +298,30 @@ class AndorDaemon:
 
     def get_status(self) -> dict[str, Any]:
         mode = MODES[self.mode_id]
+        multi = self.roles.is_multi_monitor()
         ws_by_role: dict[str, int | None] = {
             "bridge": self.monitor_workspaces.get(self.roles.bridge or "", mode.bridge_ws),
-            "holo": self.monitor_workspaces.get(self.roles.holo or "", self.locked_holo_ws if self.holo_lock else mode.holo_ws),
-            "data": self.monitor_workspaces.get(self.roles.data or "", mode.data_ws),
+            "holo": (
+                self.monitor_workspaces.get(self.roles.holo, self.locked_holo_ws if self.holo_lock else mode.holo_ws)
+                if self.roles.holo
+                else None
+            ),
+            "data": (
+                self.monitor_workspaces.get(self.roles.data, mode.data_ws)
+                if self.roles.data
+                else None
+            ),
         }
         return {
             "mode": mode.id,
             "mode_label": mode.label,
             "color_hex": mode.color_hex,
             "lock_color_hex": LOCK_COLOR_HEX,
-            "holo_lock": self.holo_lock,
+            "holo_lock": self.holo_lock if multi else False,
             "locked_holo_ws": self.locked_holo_ws,
             "roles": self.roles.to_dict(),
             "workspaces": ws_by_role,
-            "multi_monitor": self.roles.is_multi_monitor(),
+            "multi_monitor": multi,
         }
 
     async def handle_request(self, req: dict[str, Any]) -> dict[str, Any]:
@@ -386,12 +408,12 @@ class AndorDaemon:
                 ws_id = int(parts[0])
             except ValueError:
                 return
-            if self.holo_lock and ws_id in HOLO_WS_RANGE and ws_id != self.locked_holo_ws:
+            if self.holo_lock and self.roles.is_multi_monitor() and ws_id in HOLO_WS_RANGE and ws_id != self.locked_holo_ws:
                 await self._enforce_holo_lock_ws(self.roles.holo, ws_id)
             self._signal_waybar()
             return
 
-        if event_name == "openwindow" and self.holo_lock:
+        if event_name == "openwindow" and self.holo_lock and self.roles.is_multi_monitor():
             # openwindow>>ADDRESS,WORKSPACENAME,WINDOWCLASS,WINDOWTITLE
             parts = data.split(",", 3)
             if len(parts) >= 2:
@@ -415,7 +437,7 @@ class AndorDaemon:
                         LOG.warning("Failed to redirect window %s: %s", addr, exc)
 
     async def _enforce_holo_lock_ws(self, mon_name: str | None, ws_id: int) -> None:
-        if not self.holo_lock or self._reverting_lock:
+        if not self.holo_lock or not self.roles.is_multi_monitor() or self._reverting_lock:
             return
         is_holo_mon = mon_name is not None and mon_name == self.roles.holo
         is_holo_ws = workspace_role(ws_id) == "holo"

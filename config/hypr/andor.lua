@@ -19,7 +19,14 @@ hl.env("XCURSOR_SIZE", "24")
 hl.env("HYPRCURSOR_SIZE", "24")
 
 -- Clear Lua module cache so `hyprctl reload` always re-reads updated files
-for _, modname in ipairs({ "appearance", "keybinds", "rules", "profiles.laptop-dev", "profiles.bridge-3mon" }) do
+for _, modname in ipairs({
+    "appearance",
+    "keybinds",
+    "rules",
+    "profiles.laptop-dev",
+    "profiles.laptop-single",
+    "profiles.bridge-3mon",
+}) do
     package.loaded[modname] = nil
 end
 
