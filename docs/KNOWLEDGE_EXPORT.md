@@ -39,7 +39,9 @@
 4. `VGA-1` sem EDID cai em `1024x768`; forçar modo (modeline `1920x1080` ou `video=VGA-1:1920x1080@60`). Sintaxe `modeline` aceita por `--verify-config`, **ainda não validada em runtime**.
 5. Mapeamento físico observado: HOLOTABLE=`HDMI-A-1`, BRIDGE=`VGA-1`, DATAPAD=`DVI-D-1` (retrato; testar `transform` 1 vs 3). Teste live pendente: `hyprctl --batch "keyword monitor ..."`.
 6. Rodar testes: `unittest discover` precisa de `PYTHONPATH=.` dentro de `daemon/`.
-7. **GPU híbrida no `almeida-defensor`:** `card0` é `amdgpu` (sem tela) e `card1` é `i915` (com `eDP-1`). Se o Hyprland escolher a GPU errada ou sofrer atraso/fallback no boot, fixar `AQ_DRM_DEVICES=/dev/dri/by-path/pci-0000:00:02.0-card` (usar `by-path` estável em vez de `/dev/dri/card1`).
+7. **GPU híbrida no `almeida-defensor`:** `card0` é `amdgpu` (sem KMS) e `card1` é `i915` (com `eDP-1`). O Aquamarine `0.16.0` **já ignora automaticamente** `card0` e seleciona `card1`. **Nunca** passar `/dev/dri/by-path/pci-0000:00:02.0-card` em `AQ_DRM_DEVICES`, pois o Aquamarine faz split por `:` e corrompe o caminho (se um dia precisar fixar GPU, usar `readlink -f` para `/dev/dri/cardN`).
+8. **`brightnessctl` sem root no Ubuntu 26.04:** instalar com `--no-install-recommends` pula `brightness-udev`, gerando `Permission denied` em `/sys/class/backlight/*/brightness`. Instalar `brightness-udev` e incluir o usuário no grupo `video`.
+9. **ABNT2 (`br`) vs `us` no scratchpad:** a tecla abaixo do `Esc` emite `apostrophe` em `br` e `grave` em `us`; usar keycode físico `code:49` em `keybinds.lua`.
 
 ## 5. Perfil mono-tela (`laptop-single`) — especificação
 Mesmo repositório, novo perfil (não fork), **genérico** (sem fixar resolução hardcoded — usar `preferred` e adaptar layout à tela ativa).
@@ -51,7 +53,7 @@ Mesmo repositório, novo perfil (não fork), **genérico** (sem fixar resoluçã
   - Layout para telas compactas (ex.: `1366x768`): monocle/maximizado rápido (`Super+M`) + scratchpad (`special workspace`) do `foot`.
   - Teclas Fn: brilho (`brightnessctl` sobre `intel_backlight`, instalar com aprovação `sudo`), volume (`wpctl`); tampa/suspensão opcional.
 - **Verificação:** `--verify-config`, testes unitários dos modos sem multi-monitor, boot real na sessão ANDOR no `almeida-defensor` (checar GPU ativa via `hyprctl monitors`/log) e `andor-check-ram` < 200 MB (esperado ~150–170 MB).
-- **Ganho esperado:** libera ~500–800 MB de RAM frente ao GNOME completo (estimativa; medir antes/depois com `free -m`).
+- **Ganho medido no `almeida-defensor` (`free -m`):** GNOME (`2267 MiB` RAM + `1280 MiB` swap, `5030 MiB` available) → ANDOR (`1501 MiB` RAM + `0 MiB` swap, `5795 MiB` available): **−766 MiB RAM usada e −1280 MiB swap**. Layer audit: `202.32 MB PSS` (`Hyprland` 102.7 MB, 3× `xdg-desktop-portal*` 41.9 MB, `waybar` 28.0 MB, `andor-daemon` 15.7 MB).
 
 ## 6. Perfil do usuário e convenções
 - Engenheiro sênior, português técnico e direto; regras completas em `AGENTS.md`.
