@@ -97,7 +97,7 @@ def format_hud_sys(telemetry: dict[str, Any]) -> dict[str, str]:
     used_pct = float(mem.get("used_pct", 0.0))
     cls = "warn" if (cpu >= 85.0 or used_pct >= 85.0) else "normal"
     return {
-        "text": f"CPU {cpu:.0f}%  RAM {used_gb:.1f}G",
+        "text": f"CPU {cpu:.0f}%  RAM {used_gb:.1f}G {used_pct:.0f}%",
         "class": cls,
         "tooltip": f"CPU: {cpu:.1f}%\nRAM: {used_gb:.2f} / {total_gb:.2f} GiB ({used_pct:.1f}%)",
     }

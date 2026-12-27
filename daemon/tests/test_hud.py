@@ -57,6 +57,7 @@ class TestHudFormatters(unittest.TestCase):
     def test_sys_warn_and_clock(self) -> None:
         warn = format_hud_sys({"cpu_pct": 91.0, "mem": {"used_gb": 5.2, "total_gb": 7.5, "used_pct": 69.0}})
         self.assertEqual(warn["class"], "warn")
+        self.assertEqual(warn["text"], "CPU 91%  RAM 5.2G 69%")
         clk = format_hud_clock({"clock": {"local": "10:40", "local_sec": "10:40:12", "zulu": "13:40Z", "date": "2026-12-02"}})
         self.assertEqual(clk["text"], "10:40 · 13:40Z")
 
