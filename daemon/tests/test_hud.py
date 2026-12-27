@@ -15,6 +15,7 @@ from andor_daemon.hud import (
     format_hud_monitors,
     format_hud_net,
     format_hud_sys,
+    format_hud_vpn,
 )
 
 
@@ -56,6 +57,7 @@ class TestHudFormatters(unittest.TestCase):
     def test_sys_warn_and_clock(self) -> None:
         warn = format_hud_sys({"cpu_pct": 91.0, "mem": {"used_gb": 5.2, "total_gb": 7.5, "used_pct": 69.0}})
         self.assertEqual(warn["class"], "warn")
+        self.assertEqual(warn["text"], "CPU 91%  RAM 5.2G 69%")
         clk = format_hud_clock({"clock": {"local": "10:40", "local_sec": "10:40:12", "zulu": "13:40Z", "date": "2026-12-02"}})
         self.assertEqual(clk["text"], "10:40 · 13:40Z")
 
@@ -95,12 +97,34 @@ class TestHudFormatters(unittest.TestCase):
         net_hud = format_hud_net({"net": {"rx_fmt": "1K", "tx_fmt": "2K", "rx_bps": 1024, "tx_bps": 2048}})
         self.assertIn("nmtui", net_hud["tooltip"])
 
-        dsk_ok = format_hud_disk({"disk": {"mount": "/", "used_gb": 60.2, "avail_gb": 49.7, "total_gb": 115.8, "used_pct": 54.8}})
-        self.assertEqual(dsk_ok["text"], "DSK 60/116G 55%")
+        dsk_ok = format_hud_disk({
+            "disk": {
+                "mount": "/",
+                "used_gb": 60.2,
+                "avail_gb": 49.7,
+                "total_gb": 115.8,
+                "used_pct": 54.8,
+                "io_pct": 12.4,
+                "read_fmt": "1.0M",
+                "write_fmt": "512K",
+            }
+        })
+        self.assertEqual(dsk_ok["text"], "DSK 60/116G 12%")
         self.assertEqual(dsk_ok["class"], "normal")
+        self.assertIn("Busy:  12.4%", dsk_ok["tooltip"])
 
-        dsk_warn = format_hud_disk({"disk": {"mount": "/", "used_gb": 105.0, "avail_gb": 10.8, "total_gb": 115.8, "used_pct": 90.7}})
+        dsk_warn = format_hud_disk({"disk": {"mount": "/", "used_gb": 60.0, "avail_gb": 50.0, "total_gb": 115.8, "used_pct": 54.0, "io_pct": 92.0}})
         self.assertEqual(dsk_warn["class"], "warn")
+
+        self.assertIn("custom/vpn", cfg["modules-right"])
+        vpn_off = format_hud_vpn({"vpn": {"active": False, "names": []}})
+        self.assertEqual(vpn_off["text"], "")
+        self.assertEqual(vpn_off["class"], "empty")
+
+        vpn_on = format_hud_vpn({"vpn": {"active": True, "names": ["VPN_CORPORATIVA"]}})
+        self.assertEqual(vpn_on["class"], "active")
+        self.assertTrue(vpn_on["text"].startswith("VPN:"))
+        self.assertIn("VPN_CORPORATIVA", vpn_on["tooltip"])
 
 
 if __name__ == "__main__":

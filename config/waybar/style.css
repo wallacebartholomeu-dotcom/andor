@@ -34,6 +34,7 @@ tooltip label {
 #custom-mode,
 #custom-hololock,
 #custom-monitors,
+#custom-vpn,
 #custom-net,
 #custom-sys,
 #custom-disk,
@@ -162,6 +163,21 @@ tooltip label {
   color: #0B0E14;
   background-color: #D9383A;
   border-color: #D9383A;
+  font-weight: bold;
+}
+
+/* VPN indicator — strictly invisible when disconnected (same pattern as CUPS) */
+#custom-vpn.empty {
+  padding: 0;
+  margin: 0;
+  border: none;
+  background-color: transparent;
+}
+
+#custom-vpn.active {
+  color: #0B0E14;
+  background-color: #22C55E;
+  border-color: #22C55E;
   font-weight: bold;
 }
 

@@ -97,7 +97,7 @@ def format_hud_sys(telemetry: dict[str, Any]) -> dict[str, str]:
     used_pct = float(mem.get("used_pct", 0.0))
     cls = "warn" if (cpu >= 85.0 or used_pct >= 85.0) else "normal"
     return {
-        "text": f"CPU {cpu:.0f}%  RAM {used_gb:.1f}G",
+        "text": f"CPU {cpu:.0f}%  RAM {used_gb:.1f}G {used_pct:.0f}%",
         "class": cls,
         "tooltip": f"CPU: {cpu:.1f}%\nRAM: {used_gb:.2f} / {total_gb:.2f} GiB ({used_pct:.1f}%)",
     }
@@ -110,15 +110,32 @@ def format_hud_disk(telemetry: dict[str, Any]) -> dict[str, str]:
     avail_gb = float(disk.get("avail_gb", 0.0))
     total_gb = float(disk.get("total_gb", 0.0))
     used_pct = float(disk.get("used_pct", 0.0))
-    cls = "warn" if used_pct >= 85.0 else "normal"
+    io_pct = float(disk.get("io_pct", 0.0))
+    read_fmt = str(disk.get("read_fmt", "0B"))
+    write_fmt = str(disk.get("write_fmt", "0B"))
+    cls = "warn" if (used_pct >= 85.0 or io_pct >= 85.0) else "normal"
     return {
-        "text": f"DSK {used_gb:.0f}/{total_gb:.0f}G {used_pct:.0f}%",
+        "text": f"DSK {used_gb:.0f}/{total_gb:.0f}G {io_pct:.0f}%",
         "class": cls,
         "tooltip": (
             f"Mount: {mount}\n"
             f"Used:  {used_gb:.1f} / {total_gb:.1f} GiB ({used_pct:.1f}%)\n"
-            f"Avail: {avail_gb:.1f} GiB"
+            f"Avail: {avail_gb:.1f} GiB\n"
+            f"Busy:  {io_pct:.1f}%  (R {read_fmt}/s  W {write_fmt}/s)"
         ),
+    }
+
+
+def format_hud_vpn(telemetry: dict[str, Any]) -> dict[str, str]:
+    vpn = telemetry.get("vpn") or {}
+    names = [str(n) for n in (vpn.get("names") or []) if str(n)]
+    if not vpn.get("active") or not names:
+        return {"text": "", "class": "empty", "tooltip": ""}
+    short = names[0] if len(names[0]) <= 12 else names[0][:11] + "…"
+    return {
+        "text": f"VPN:{short}",
+        "class": "active",
+        "tooltip": "Active VPN:\n" + "\n".join(names) + "\nClick: toggle VPN (Super+Shift+N)",
     }
 
 

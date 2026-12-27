@@ -1,0 +1,110 @@
+#!/usr/bin/env bash
+# ANDOR — Quick VPN Toggle (NetworkManager OpenVPN / WireGuard)
+# Zero idle RAM: invoked on demand via Super+Shift+N or clicking the HUD VPN badge.
+# - 0 saved VPNs -> opens nm-connection-editor so user can import a .ovpn profile
+# - 1 saved VPN  -> toggles it directly (up/down)
+# - 2+ saved VPNs -> lets user pick via fuzzel --dmenu
+
+set -euo pipefail
+
+notify_vpn() {
+  local title="$1"
+  local body="$2"
+  local urgency="${3:-low}"
+  command -v notify-send >/dev/null 2>&1 || return 0
+  notify-send -u "${urgency}" -t 2500 \
+    -h string:x-canonical-private-synchronous:andor-vpn \
+    "${title}" "${body}" >/dev/null 2>&1 || true
+}
+
+signal_waybar() {
+  pkill -u "$(id -u)" -RTMIN+8 -x waybar 2>/dev/null || true
+}
+
+mapfile -t VPNS < <(
+  nmcli -t -f NAME,TYPE,ACTIVE connection show 2>/dev/null \
+    | awk -F: '$2 == "vpn" || $2 == "wireguard" { print $1 "|" $3 }'
+)
+
+if [[ ${#VPNS[@]} -eq 0 ]]; then
+  notify_vpn "ANDOR VPN" "Nenhuma VPN cadastrada. Importe seu .ovpn no editor." "normal"
+  exec nm-connection-editor
+fi
+
+CHOICE_NAME=""
+CHOICE_ACTIVE=""
+
+if [[ ${#VPNS[@]} -eq 1 ]]; then
+  CHOICE_NAME="${VPNS[0]%|*}"
+  CHOICE_ACTIVE="${VPNS[0]##*|}"
+else
+  menu_lines=()
+  for entry in "${VPNS[@]}"; do
+    name="${entry%|*}"
+    active="${entry##*|}"
+    tag="OFF"
+    [[ "${active}" == "yes" ]] && tag="ON "
+    menu_lines+=("[${tag}] ${name}")
+  done
+  selected="$(printf '%s\n' "${menu_lines[@]}" | fuzzel --dmenu --prompt "VPN > " || true)"
+  [[ -n "${selected}" ]] || exit 0
+  CHOICE_NAME="${selected#*] }"
+  if [[ "${selected}" == "[ON ] "* ]]; then
+    CHOICE_ACTIVE="yes"
+  else
+    CHOICE_ACTIVE="no"
+  fi
+fi
+
+if [[ "${CHOICE_ACTIVE}" == "yes" ]]; then
+  if nmcli connection down id "${CHOICE_NAME}" >/dev/null 2>&1; then
+    notify_vpn "ANDOR VPN" "Desconectada: ${CHOICE_NAME}"
+  else
+    notify_vpn "ANDOR VPN" "Falha ao desconectar: ${CHOICE_NAME}" "normal"
+  fi
+else
+  SECRET_PREFIX_FILE="${XDG_CONFIG_HOME:-${HOME}/.config}/andor/vpn.secret"
+  if [[ -r "${SECRET_PREFIX_FILE}" ]]; then
+    PREFIX="$(head -n 1 "${SECRET_PREFIX_FILE}" | tr -d '\r\n')"
+    OTP="$(printf '' | fuzzel --dmenu --password --lines 0 --prompt "VPN OTP (${CHOICE_NAME}) > " || true)"
+    OTP="$(printf '%s' "${OTP}" | tr -d '[:space:]')"
+    [[ -n "${OTP}" ]] || exit 0
+
+    RUNTIME_DIR="${XDG_RUNTIME_DIR:-/tmp/andor-$(id -u)}/andor"
+    mkdir -p "${RUNTIME_DIR}"
+    PASS_FILE="$(mktemp "${RUNTIME_DIR}/vpn-pass.XXXXXX")"
+    chmod 600 "${PASS_FILE}"
+    trap 'rm -f "${PASS_FILE}"' EXIT
+    printf 'vpn.secrets.password:%s%s\n' "${PREFIX}" "${OTP}" > "${PASS_FILE}"
+
+    notify_vpn "ANDOR VPN" "Conectando: ${CHOICE_NAME}..."
+    if nmcli connection up id "${CHOICE_NAME}" passwd-file "${PASS_FILE}" >/dev/null 2>&1; then
+      notify_vpn "ANDOR VPN" "Conectada: ${CHOICE_NAME}"
+    else
+      notify_vpn "ANDOR VPN" "Falha ao conectar: ${CHOICE_NAME} (verifique o código OTP)" "normal"
+    fi
+    rm -f "${PASS_FILE}"
+  else
+    notify_vpn "ANDOR VPN" "Conectando: ${CHOICE_NAME}..."
+    if nmcli connection up id "${CHOICE_NAME}" >/dev/null 2>&1; then
+      notify_vpn "ANDOR VPN" "Conectada: ${CHOICE_NAME}"
+    else
+      # Interactive fallback for VPNs requiring username/password/OTP (password-tls / challenge-response)
+      foot --app-id=foot-nmtui --window-size-chars=76x16 -e bash -c '
+        printf "=== ANDOR VPN: %s ===\n\n" "$1"
+        if nmcli --ask connection up id "$1"; then
+          printf "\n[OK] VPN conectada.\n"
+          sleep 1
+        else
+          printf "\n[ERRO] Falha ao conectar. Pressione Enter para fechar..."
+          read -r _
+        fi
+      ' _ "${CHOICE_NAME}" || true
+      if nmcli -t -f NAME,ACTIVE connection show --active 2>/dev/null | grep -Fxq "${CHOICE_NAME}:yes"; then
+        notify_vpn "ANDOR VPN" "Conectada: ${CHOICE_NAME}"
+      fi
+    fi
+  fi
+fi
+
+signal_waybar

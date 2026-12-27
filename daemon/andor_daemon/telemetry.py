@@ -5,9 +5,13 @@ from __future__ import annotations
 from datetime import datetime, timezone
 import os
 from pathlib import Path
+import re
 import subprocess
 import time
 from typing import Any
+
+
+_WHOLE_DISK_RE = re.compile(r"^(?:sd[a-z]+|vd[a-z]+|hd[a-z]+|xvd[a-z]+|nvme\d+n\d+|mmcblk\d+)$")
 
 
 def parse_proc_net_dev(text: str) -> dict[str, tuple[int, int]]:
@@ -105,6 +109,41 @@ def read_disk_usage(mount_path: str | Path = "/") -> dict[str, float | str]:
     }
 
 
+def parse_proc_diskstats(text: str) -> tuple[int, int, int]:
+    """Return total (read_sectors, write_sectors, io_ms) across whole physical block devices."""
+    read_sectors = 0
+    write_sectors = 0
+    io_ms = 0
+    for line in text.splitlines():
+        cols = line.split()
+        if len(cols) < 13:
+            continue
+        dev_name = cols[2]
+        if not _WHOLE_DISK_RE.match(dev_name):
+            continue
+        try:
+            read_sectors += int(cols[5])
+            write_sectors += int(cols[9])
+            io_ms += int(cols[12])
+        except ValueError:
+            continue
+    return read_sectors, write_sectors, io_ms
+
+
+def parse_nmcli_active_vpn(text: str) -> list[str]:
+    """Parse `nmcli -t -f NAME,TYPE connection show --active` and return active VPN/WireGuard names."""
+    names: list[str] = []
+    for line in text.splitlines():
+        if ":" not in line:
+            continue
+        name, conn_type = line.rsplit(":", 1)
+        conn_type = conn_type.strip().lower()
+        name = name.strip()
+        if name and conn_type in ("vpn", "wireguard"):
+            names.append(name)
+    return names
+
+
 class TelemetryCollector:
     """Stateful collector computing CPU% and RX/TX deltas with minimal overhead."""
 
@@ -112,12 +151,18 @@ class TelemetryCollector:
         self,
         proc_root: Path = Path("/proc"),
         cups_ttl_sec: float = 5.0,
+        vpn_ttl_sec: float = 3.0,
+        sys_net_root: Path = Path("/sys/class/net"),
     ) -> None:
         self.proc_root = proc_root
         self.cups_ttl_sec = cups_ttl_sec
+        self.vpn_ttl_sec = vpn_ttl_sec
+        self.sys_net_root = sys_net_root
         self._last_cpu: tuple[int, int] | None = None
         self._last_net: tuple[float, dict[str, tuple[int, int]]] | None = None
+        self._last_disk_io: tuple[float, int, int, int] | None = None
         self._last_cups: tuple[float, list[str]] | None = None
+        self._last_vpn: tuple[float, list[str]] | None = None
 
     def read_cpu_pct(self) -> float:
         try:
@@ -195,13 +240,83 @@ class TelemetryCollector:
         self._last_cups = (now, jobs)
         return jobs
 
+    def read_vpn_names(self) -> list[str]:
+        now = time.monotonic()
+        if self._last_vpn is not None and (now - self._last_vpn[0]) < self.vpn_ttl_sec:
+            return list(self._last_vpn[1])
+        names: list[str] = []
+        try:
+            proc = subprocess.run(
+                ["nmcli", "-t", "-f", "NAME,TYPE", "connection", "show", "--active"],
+                capture_output=True,
+                text=True,
+                timeout=1.5,
+                check=False,
+            )
+            if proc.returncode == 0:
+                names = parse_nmcli_active_vpn(proc.stdout)
+        except (OSError, subprocess.SubprocessError):
+            names = []
+
+        if not names and self.sys_net_root.is_dir():
+            try:
+                for entry in sorted(self.sys_net_root.iterdir()):
+                    if entry.name.startswith(("tun", "wg")):
+                        names.append(entry.name)
+            except OSError:
+                pass
+
+        self._last_vpn = (now, names)
+        return names
+
+    def read_disk_io_rate(self) -> dict[str, Any]:
+        now = time.monotonic()
+        zero = {
+            "read_bps": 0.0,
+            "write_bps": 0.0,
+            "io_bps": 0.0,
+            "io_pct": 0.0,
+            "read_fmt": "0B",
+            "write_fmt": "0B",
+            "io_fmt": "0B",
+        }
+        try:
+            text = (self.proc_root / "diskstats").read_text(encoding="utf-8")
+        except OSError:
+            return zero
+        r_sec, w_sec, io_ms = parse_proc_diskstats(text)
+        if self._last_disk_io is None:
+            self._last_disk_io = (now, r_sec, w_sec, io_ms)
+            return zero
+        prev_ts, prev_r, prev_w, prev_io_ms = self._last_disk_io
+        dt = max(0.05, now - prev_ts)
+        self._last_disk_io = (now, r_sec, w_sec, io_ms)
+
+        read_bps = max(0, r_sec - prev_r) * 512.0 / dt
+        write_bps = max(0, w_sec - prev_w) * 512.0 / dt
+        io_bps = read_bps + write_bps
+        io_pct = max(0.0, min(100.0, (max(0, io_ms - prev_io_ms) / (dt * 1000.0)) * 100.0))
+        return {
+            "read_bps": round(read_bps, 1),
+            "write_bps": round(write_bps, 1),
+            "io_bps": round(io_bps, 1),
+            "io_pct": round(io_pct, 1),
+            "read_fmt": format_rate(read_bps),
+            "write_fmt": format_rate(write_bps),
+            "io_fmt": format_rate(io_bps),
+        }
+
     def snapshot(self) -> dict[str, Any]:
         cups = self.read_cups_jobs()
+        vpn_names = self.read_vpn_names()
+        disk = read_disk_usage("/")
+        disk.update(self.read_disk_io_rate())
         return {
             "cpu_pct": self.read_cpu_pct(),
             "mem": self.read_mem(),
-            "disk": read_disk_usage("/"),
+            "disk": disk,
             "net": self.read_net_rate(),
+            "vpn": {"active": bool(vpn_names), "names": vpn_names},
             "cups": {"count": len(cups), "jobs": cups},
             "clock": read_clock(),
         }

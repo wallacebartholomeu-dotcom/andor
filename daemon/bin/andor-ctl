@@ -26,11 +26,12 @@ from andor_daemon.hud import (
     format_hud_monitors,
     format_hud_net,
     format_hud_sys,
+    format_hud_vpn,
 )
 from andor_daemon.telemetry import TelemetryCollector, read_clock
 
 
-HUD_SECTIONS = ("mode", "lock", "monitors", "net", "sys", "disk", "cups", "clock")
+HUD_SECTIONS = ("mode", "lock", "monitors", "vpn", "net", "sys", "disk", "cups", "clock")
 
 
 def send_request(payload: dict[str, Any], sock_path: Path, timeout: float = 2.0) -> dict[str, Any]:
@@ -110,6 +111,8 @@ def handle_hud(section: str, sock_path: Path) -> int:
         out = format_hud_lock(resp.get("status") or {})
     elif section == "monitors":
         out = format_hud_monitors(resp.get("status") or {})
+    elif section == "vpn":
+        out = format_hud_vpn(resp.get("telemetry") or {})
     elif section == "net":
         out = format_hud_net(resp.get("telemetry") or {})
     elif section == "sys":
@@ -222,9 +225,12 @@ def main(argv: list[str] | None = None) -> int:
     elif "telemetry" in resp:
         t = resp["telemetry"]
         dsk = t.get("disk") or {}
+        vpn = t.get("vpn") or {}
+        vpn_txt = ",".join(vpn.get("names") or []) if vpn.get("active") else "OFF"
         print(
             f"CPU={t['cpu_pct']}% | RAM={t['mem']['used_gb']}/{t['mem']['total_gb']}G | "
             f"DSK={dsk.get('used_gb', 0)}/{dsk.get('total_gb', 0)}G ({dsk.get('used_pct', 0)}%) | "
+            f"VPN={vpn_txt} | "
             f"NET=↓{t['net']['rx_fmt']} ↑{t['net']['tx_fmt']} | "
             f"CUPS={t['cups']['count']} | "
             f"TIME={t['clock']['local']} / {t['clock']['zulu']}"
