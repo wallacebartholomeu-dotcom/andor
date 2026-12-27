@@ -8,6 +8,7 @@ import unittest
 from andor_daemon.telemetry import (
     format_rate,
     parse_nmcli_active_vpn,
+    parse_proc_diskstats,
     parse_proc_meminfo,
     parse_proc_net_dev,
     parse_proc_stat_cpu,
@@ -71,6 +72,16 @@ class TestTelemetryParsers(unittest.TestCase):
         )
         self.assertEqual(parse_nmcli_active_vpn(sample), ["VPN_FAB", "wg-home"])
         self.assertEqual(parse_nmcli_active_vpn("Casa_5G:802-11-wireless\n"), [])
+
+    def test_parse_proc_diskstats_counts_whole_disks_only(self) -> None:
+        sample = (
+            "   7       0 loop0 100 0 200 0 0 0 0 0 0 0 0\n"
+            " 259       0 nvme0n1 1000 0 4000 0 500 0 2000 0 0 0 0\n"
+            " 259       1 nvme0n1p1 200 0 500 0 100 0 300 0 0 0 0\n"
+            " 259       2 nvme0n1p2 800 0 3500 0 400 0 1700 0 0 0 0\n"
+        )
+        r_sec, w_sec = parse_proc_diskstats(sample)
+        self.assertEqual((r_sec, w_sec), (4000, 2000))
 
 
 if __name__ == "__main__":

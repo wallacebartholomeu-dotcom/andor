@@ -63,23 +63,46 @@ if [[ "${CHOICE_ACTIVE}" == "yes" ]]; then
     notify_vpn "ANDOR VPN" "Falha ao desconectar: ${CHOICE_NAME}" "normal"
   fi
 else
-  notify_vpn "ANDOR VPN" "Conectando: ${CHOICE_NAME}..."
-  if nmcli connection up id "${CHOICE_NAME}" >/dev/null 2>&1; then
-    notify_vpn "ANDOR VPN" "Conectada: ${CHOICE_NAME}"
-  else
-    # Interactive fallback for VPNs requiring username/password/OTP (password-tls / challenge-response)
-    foot --app-id=foot-nmtui --window-size-chars=76x16 -e bash -c '
-      printf "=== ANDOR VPN: %s ===\n\n" "$1"
-      if nmcli --ask connection up id "$1"; then
-        printf "\n[OK] VPN conectada.\n"
-        sleep 1
-      else
-        printf "\n[ERRO] Falha ao conectar. Pressione Enter para fechar..."
-        read -r _
-      fi
-    ' _ "${CHOICE_NAME}" || true
-    if nmcli -t -f NAME,ACTIVE connection show --active 2>/dev/null | grep -Fxq "${CHOICE_NAME}:yes"; then
+  SECRET_PREFIX_FILE="${XDG_CONFIG_HOME:-${HOME}/.config}/andor/vpn.secret"
+  if [[ -r "${SECRET_PREFIX_FILE}" ]]; then
+    PREFIX="$(head -n 1 "${SECRET_PREFIX_FILE}" | tr -d '\r\n')"
+    OTP="$(printf '' | fuzzel --dmenu --password --lines 0 --prompt "VPN OTP (${CHOICE_NAME}) > " || true)"
+    OTP="$(printf '%s' "${OTP}" | tr -d '[:space:]')"
+    [[ -n "${OTP}" ]] || exit 0
+
+    RUNTIME_DIR="${XDG_RUNTIME_DIR:-/tmp/andor-$(id -u)}/andor"
+    mkdir -p "${RUNTIME_DIR}"
+    PASS_FILE="$(mktemp "${RUNTIME_DIR}/vpn-pass.XXXXXX")"
+    chmod 600 "${PASS_FILE}"
+    trap 'rm -f "${PASS_FILE}"' EXIT
+    printf 'vpn.secrets.password:%s%s\n' "${PREFIX}" "${OTP}" > "${PASS_FILE}"
+
+    notify_vpn "ANDOR VPN" "Conectando: ${CHOICE_NAME}..."
+    if nmcli connection up id "${CHOICE_NAME}" passwd-file "${PASS_FILE}" >/dev/null 2>&1; then
       notify_vpn "ANDOR VPN" "Conectada: ${CHOICE_NAME}"
+    else
+      notify_vpn "ANDOR VPN" "Falha ao conectar: ${CHOICE_NAME} (verifique o código OTP)" "normal"
+    fi
+    rm -f "${PASS_FILE}"
+  else
+    notify_vpn "ANDOR VPN" "Conectando: ${CHOICE_NAME}..."
+    if nmcli connection up id "${CHOICE_NAME}" >/dev/null 2>&1; then
+      notify_vpn "ANDOR VPN" "Conectada: ${CHOICE_NAME}"
+    else
+      # Interactive fallback for VPNs requiring username/password/OTP (password-tls / challenge-response)
+      foot --app-id=foot-nmtui --window-size-chars=76x16 -e bash -c '
+        printf "=== ANDOR VPN: %s ===\n\n" "$1"
+        if nmcli --ask connection up id "$1"; then
+          printf "\n[OK] VPN conectada.\n"
+          sleep 1
+        else
+          printf "\n[ERRO] Falha ao conectar. Pressione Enter para fechar..."
+          read -r _
+        fi
+      ' _ "${CHOICE_NAME}" || true
+      if nmcli -t -f NAME,ACTIVE connection show --active 2>/dev/null | grep -Fxq "${CHOICE_NAME}:yes"; then
+        notify_vpn "ANDOR VPN" "Conectada: ${CHOICE_NAME}"
+      fi
     fi
   fi
 fi

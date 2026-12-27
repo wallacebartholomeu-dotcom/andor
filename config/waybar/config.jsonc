@@ -80,7 +80,7 @@
   "custom/disk": {
     "exec": "andor-ctl hud disk",
     "return-type": "json",
-    "interval": 15
+    "interval": 3
   },
 
   "battery": {

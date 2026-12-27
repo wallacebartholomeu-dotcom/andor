@@ -96,11 +96,23 @@ class TestHudFormatters(unittest.TestCase):
         net_hud = format_hud_net({"net": {"rx_fmt": "1K", "tx_fmt": "2K", "rx_bps": 1024, "tx_bps": 2048}})
         self.assertIn("nmtui", net_hud["tooltip"])
 
-        dsk_ok = format_hud_disk({"disk": {"mount": "/", "used_gb": 60.2, "avail_gb": 49.7, "total_gb": 115.8, "used_pct": 54.8}})
-        self.assertEqual(dsk_ok["text"], "DSK 60/116G 55%")
+        dsk_ok = format_hud_disk({
+            "disk": {
+                "mount": "/",
+                "used_gb": 60.2,
+                "avail_gb": 49.7,
+                "total_gb": 115.8,
+                "used_pct": 54.8,
+                "io_fmt": "1.5M",
+                "read_fmt": "1.0M",
+                "write_fmt": "512K",
+            }
+        })
+        self.assertEqual(dsk_ok["text"], "DSK 60/116G 1.5M/s")
         self.assertEqual(dsk_ok["class"], "normal")
+        self.assertIn("R 1.0M/s", dsk_ok["tooltip"])
 
-        dsk_warn = format_hud_disk({"disk": {"mount": "/", "used_gb": 105.0, "avail_gb": 10.8, "total_gb": 115.8, "used_pct": 90.7}})
+        dsk_warn = format_hud_disk({"disk": {"mount": "/", "used_gb": 105.0, "avail_gb": 10.8, "total_gb": 115.8, "used_pct": 90.7, "io_fmt": "0B"}})
         self.assertEqual(dsk_warn["class"], "warn")
 
         self.assertIn("custom/vpn", cfg["modules-right"])
