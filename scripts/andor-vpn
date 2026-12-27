@@ -67,7 +67,20 @@ else
   if nmcli connection up id "${CHOICE_NAME}" >/dev/null 2>&1; then
     notify_vpn "ANDOR VPN" "Conectada: ${CHOICE_NAME}"
   else
-    notify_vpn "ANDOR VPN" "Falha ao conectar: ${CHOICE_NAME} (verifique credenciais)" "normal"
+    # Interactive fallback for VPNs requiring username/password/OTP (password-tls / challenge-response)
+    foot --app-id=foot-nmtui --window-size-chars=76x16 -e bash -c '
+      printf "=== ANDOR VPN: %s ===\n\n" "$1"
+      if nmcli --ask connection up id "$1"; then
+        printf "\n[OK] VPN conectada.\n"
+        sleep 1
+      else
+        printf "\n[ERRO] Falha ao conectar. Pressione Enter para fechar..."
+        read -r _
+      fi
+    ' _ "${CHOICE_NAME}" || true
+    if nmcli -t -f NAME,ACTIVE connection show --active 2>/dev/null | grep -Fxq "${CHOICE_NAME}:yes"; then
+      notify_vpn "ANDOR VPN" "Conectada: ${CHOICE_NAME}"
+    fi
   fi
 fi
 
