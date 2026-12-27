@@ -15,6 +15,7 @@ from andor_daemon.hud import (
     format_hud_monitors,
     format_hud_net,
     format_hud_sys,
+    format_hud_vpn,
 )
 
 
@@ -101,6 +102,16 @@ class TestHudFormatters(unittest.TestCase):
 
         dsk_warn = format_hud_disk({"disk": {"mount": "/", "used_gb": 105.0, "avail_gb": 10.8, "total_gb": 115.8, "used_pct": 90.7}})
         self.assertEqual(dsk_warn["class"], "warn")
+
+        self.assertIn("custom/vpn", cfg["modules-right"])
+        vpn_off = format_hud_vpn({"vpn": {"active": False, "names": []}})
+        self.assertEqual(vpn_off["text"], "")
+        self.assertEqual(vpn_off["class"], "empty")
+
+        vpn_on = format_hud_vpn({"vpn": {"active": True, "names": ["VPN_CORPORATIVA"]}})
+        self.assertEqual(vpn_on["class"], "active")
+        self.assertTrue(vpn_on["text"].startswith("VPN:"))
+        self.assertIn("VPN_CORPORATIVA", vpn_on["tooltip"])
 
 
 if __name__ == "__main__":

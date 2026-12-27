@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+# ANDOR — Quick VPN Toggle (NetworkManager OpenVPN / WireGuard)
+# Zero idle RAM: invoked on demand via Super+Shift+N or clicking the HUD VPN badge.
+# - 0 saved VPNs -> opens nm-connection-editor so user can import a .ovpn profile
+# - 1 saved VPN  -> toggles it directly (up/down)
+# - 2+ saved VPNs -> lets user pick via fuzzel --dmenu
+
+set -euo pipefail
+
+notify_vpn() {
+  local title="$1"
+  local body="$2"
+  local urgency="${3:-low}"
+  command -v notify-send >/dev/null 2>&1 || return 0
+  notify-send -u "${urgency}" -t 2500 \
+    -h string:x-canonical-private-synchronous:andor-vpn \
+    "${title}" "${body}" >/dev/null 2>&1 || true
+}
+
+signal_waybar() {
+  pkill -u "$(id -u)" -RTMIN+8 -x waybar 2>/dev/null || true
+}
+
+mapfile -t VPNS < <(
+  nmcli -t -f NAME,TYPE,ACTIVE connection show 2>/dev/null \
+    | awk -F: '$2 == "vpn" || $2 == "wireguard" { print $1 "|" $3 }'
+)
+
+if [[ ${#VPNS[@]} -eq 0 ]]; then
+  notify_vpn "ANDOR VPN" "Nenhuma VPN cadastrada. Importe seu .ovpn no editor." "normal"
+  exec nm-connection-editor
+fi
+
+CHOICE_NAME=""
+CHOICE_ACTIVE=""
+
+if [[ ${#VPNS[@]} -eq 1 ]]; then
+  CHOICE_NAME="${VPNS[0]%|*}"
+  CHOICE_ACTIVE="${VPNS[0]##*|}"
+else
+  menu_lines=()
+  for entry in "${VPNS[@]}"; do
+    name="${entry%|*}"
+    active="${entry##*|}"
+    tag="OFF"
+    [[ "${active}" == "yes" ]] && tag="ON "
+    menu_lines+=("[${tag}] ${name}")
+  done
+  selected="$(printf '%s\n' "${menu_lines[@]}" | fuzzel --dmenu --prompt "VPN > " || true)"
+  [[ -n "${selected}" ]] || exit 0
+  CHOICE_NAME="${selected#*] }"
+  if [[ "${selected}" == "[ON ] "* ]]; then
+    CHOICE_ACTIVE="yes"
+  else
+    CHOICE_ACTIVE="no"
+  fi
+fi
+
+if [[ "${CHOICE_ACTIVE}" == "yes" ]]; then
+  if nmcli connection down id "${CHOICE_NAME}" >/dev/null 2>&1; then
+    notify_vpn "ANDOR VPN" "Desconectada: ${CHOICE_NAME}"
+  else
+    notify_vpn "ANDOR VPN" "Falha ao desconectar: ${CHOICE_NAME}" "normal"
+  fi
+else
+  notify_vpn "ANDOR VPN" "Conectando: ${CHOICE_NAME}..."
+  if nmcli connection up id "${CHOICE_NAME}" >/dev/null 2>&1; then
+    notify_vpn "ANDOR VPN" "Conectada: ${CHOICE_NAME}"
+  else
+    notify_vpn "ANDOR VPN" "Falha ao conectar: ${CHOICE_NAME} (verifique credenciais)" "normal"
+  fi
+fi
+
+signal_waybar

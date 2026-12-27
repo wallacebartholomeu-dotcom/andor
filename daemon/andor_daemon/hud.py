@@ -122,6 +122,19 @@ def format_hud_disk(telemetry: dict[str, Any]) -> dict[str, str]:
     }
 
 
+def format_hud_vpn(telemetry: dict[str, Any]) -> dict[str, str]:
+    vpn = telemetry.get("vpn") or {}
+    names = [str(n) for n in (vpn.get("names") or []) if str(n)]
+    if not vpn.get("active") or not names:
+        return {"text": "", "class": "empty", "tooltip": ""}
+    short = names[0] if len(names[0]) <= 12 else names[0][:11] + "…"
+    return {
+        "text": f"VPN:{short}",
+        "class": "active",
+        "tooltip": "Active VPN:\n" + "\n".join(names) + "\nClick: toggle VPN (Super+Shift+N)",
+    }
+
+
 def format_hud_cups(telemetry: dict[str, Any]) -> dict[str, str]:
     cups = telemetry.get("cups") or {}
     count = int(cups.get("count", 0))

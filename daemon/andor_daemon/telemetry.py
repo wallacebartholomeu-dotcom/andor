@@ -105,6 +105,20 @@ def read_disk_usage(mount_path: str | Path = "/") -> dict[str, float | str]:
     }
 
 
+def parse_nmcli_active_vpn(text: str) -> list[str]:
+    """Parse `nmcli -t -f NAME,TYPE connection show --active` and return active VPN/WireGuard names."""
+    names: list[str] = []
+    for line in text.splitlines():
+        if ":" not in line:
+            continue
+        name, conn_type = line.rsplit(":", 1)
+        conn_type = conn_type.strip().lower()
+        name = name.strip()
+        if name and conn_type in ("vpn", "wireguard"):
+            names.append(name)
+    return names
+
+
 class TelemetryCollector:
     """Stateful collector computing CPU% and RX/TX deltas with minimal overhead."""
 
@@ -112,12 +126,17 @@ class TelemetryCollector:
         self,
         proc_root: Path = Path("/proc"),
         cups_ttl_sec: float = 5.0,
+        vpn_ttl_sec: float = 3.0,
+        sys_net_root: Path = Path("/sys/class/net"),
     ) -> None:
         self.proc_root = proc_root
         self.cups_ttl_sec = cups_ttl_sec
+        self.vpn_ttl_sec = vpn_ttl_sec
+        self.sys_net_root = sys_net_root
         self._last_cpu: tuple[int, int] | None = None
         self._last_net: tuple[float, dict[str, tuple[int, int]]] | None = None
         self._last_cups: tuple[float, list[str]] | None = None
+        self._last_vpn: tuple[float, list[str]] | None = None
 
     def read_cpu_pct(self) -> float:
         try:
@@ -195,13 +214,44 @@ class TelemetryCollector:
         self._last_cups = (now, jobs)
         return jobs
 
+    def read_vpn_names(self) -> list[str]:
+        now = time.monotonic()
+        if self._last_vpn is not None and (now - self._last_vpn[0]) < self.vpn_ttl_sec:
+            return list(self._last_vpn[1])
+        names: list[str] = []
+        try:
+            proc = subprocess.run(
+                ["nmcli", "-t", "-f", "NAME,TYPE", "connection", "show", "--active"],
+                capture_output=True,
+                text=True,
+                timeout=1.5,
+                check=False,
+            )
+            if proc.returncode == 0:
+                names = parse_nmcli_active_vpn(proc.stdout)
+        except (OSError, subprocess.SubprocessError):
+            names = []
+
+        if not names and self.sys_net_root.is_dir():
+            try:
+                for entry in sorted(self.sys_net_root.iterdir()):
+                    if entry.name.startswith(("tun", "wg")):
+                        names.append(entry.name)
+            except OSError:
+                pass
+
+        self._last_vpn = (now, names)
+        return names
+
     def snapshot(self) -> dict[str, Any]:
         cups = self.read_cups_jobs()
+        vpn_names = self.read_vpn_names()
         return {
             "cpu_pct": self.read_cpu_pct(),
             "mem": self.read_mem(),
             "disk": read_disk_usage("/"),
             "net": self.read_net_rate(),
+            "vpn": {"active": bool(vpn_names), "names": vpn_names},
             "cups": {"count": len(cups), "jobs": cups},
             "clock": read_clock(),
         }

@@ -7,6 +7,7 @@ import unittest
 
 from andor_daemon.telemetry import (
     format_rate,
+    parse_nmcli_active_vpn,
     parse_proc_meminfo,
     parse_proc_net_dev,
     parse_proc_stat_cpu,
@@ -60,6 +61,16 @@ class TestTelemetryParsers(unittest.TestCase):
         missing = read_disk_usage("/nonexistent/andor/mount")
         self.assertEqual(missing["total_gb"], 0.0)
         self.assertEqual(missing["used_pct"], 0.0)
+
+    def test_parse_nmcli_active_vpn(self) -> None:
+        sample = (
+            "Casa_5G:802-11-wireless\n"
+            "lo:loopback\n"
+            "VPN_FAB:vpn\n"
+            "wg-home:wireguard\n"
+        )
+        self.assertEqual(parse_nmcli_active_vpn(sample), ["VPN_FAB", "wg-home"])
+        self.assertEqual(parse_nmcli_active_vpn("Casa_5G:802-11-wireless\n"), [])
 
 
 if __name__ == "__main__":

@@ -14,6 +14,7 @@
   ],
   "modules-center": [],
   "modules-right": [
+    "custom/vpn",
     "custom/net",
     "custom/sys",
     "custom/disk",
@@ -51,6 +52,15 @@
     "on-click": "activate",
     "all-outputs": false,
     "sort-by-number": true
+  },
+
+  "custom/vpn": {
+    "exec": "andor-ctl hud vpn",
+    "return-type": "json",
+    "interval": 5,
+    "signal": 8,
+    "on-click": "andor-vpn",
+    "on-click-right": "nm-connection-editor"
   },
 
   "custom/net": {
