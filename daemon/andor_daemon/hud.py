@@ -110,18 +110,18 @@ def format_hud_disk(telemetry: dict[str, Any]) -> dict[str, str]:
     avail_gb = float(disk.get("avail_gb", 0.0))
     total_gb = float(disk.get("total_gb", 0.0))
     used_pct = float(disk.get("used_pct", 0.0))
-    io_fmt = str(disk.get("io_fmt", "0B"))
+    io_pct = float(disk.get("io_pct", 0.0))
     read_fmt = str(disk.get("read_fmt", "0B"))
     write_fmt = str(disk.get("write_fmt", "0B"))
-    cls = "warn" if used_pct >= 85.0 else "normal"
+    cls = "warn" if (used_pct >= 85.0 or io_pct >= 85.0) else "normal"
     return {
-        "text": f"DSK {used_gb:.0f}/{total_gb:.0f}G {io_fmt}/s",
+        "text": f"DSK {used_gb:.0f}/{total_gb:.0f}G {io_pct:.0f}%",
         "class": cls,
         "tooltip": (
             f"Mount: {mount}\n"
             f"Used:  {used_gb:.1f} / {total_gb:.1f} GiB ({used_pct:.1f}%)\n"
             f"Avail: {avail_gb:.1f} GiB\n"
-            f"I/O:   R {read_fmt}/s  W {write_fmt}/s"
+            f"Busy:  {io_pct:.1f}%  (R {read_fmt}/s  W {write_fmt}/s)"
         ),
     }
 

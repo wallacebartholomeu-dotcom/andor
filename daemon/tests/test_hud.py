@@ -103,16 +103,16 @@ class TestHudFormatters(unittest.TestCase):
                 "avail_gb": 49.7,
                 "total_gb": 115.8,
                 "used_pct": 54.8,
-                "io_fmt": "1.5M",
+                "io_pct": 12.4,
                 "read_fmt": "1.0M",
                 "write_fmt": "512K",
             }
         })
-        self.assertEqual(dsk_ok["text"], "DSK 60/116G 1.5M/s")
+        self.assertEqual(dsk_ok["text"], "DSK 60/116G 12%")
         self.assertEqual(dsk_ok["class"], "normal")
-        self.assertIn("R 1.0M/s", dsk_ok["tooltip"])
+        self.assertIn("Busy:  12.4%", dsk_ok["tooltip"])
 
-        dsk_warn = format_hud_disk({"disk": {"mount": "/", "used_gb": 105.0, "avail_gb": 10.8, "total_gb": 115.8, "used_pct": 90.7, "io_fmt": "0B"}})
+        dsk_warn = format_hud_disk({"disk": {"mount": "/", "used_gb": 60.0, "avail_gb": 50.0, "total_gb": 115.8, "used_pct": 54.0, "io_pct": 92.0}})
         self.assertEqual(dsk_warn["class"], "warn")
 
         self.assertIn("custom/vpn", cfg["modules-right"])

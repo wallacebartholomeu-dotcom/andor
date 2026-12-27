@@ -109,13 +109,14 @@ def read_disk_usage(mount_path: str | Path = "/") -> dict[str, float | str]:
     }
 
 
-def parse_proc_diskstats(text: str) -> tuple[int, int]:
-    """Return total (read_sectors, write_sectors) across whole physical block devices."""
+def parse_proc_diskstats(text: str) -> tuple[int, int, int]:
+    """Return total (read_sectors, write_sectors, io_ms) across whole physical block devices."""
     read_sectors = 0
     write_sectors = 0
+    io_ms = 0
     for line in text.splitlines():
         cols = line.split()
-        if len(cols) < 10:
+        if len(cols) < 13:
             continue
         dev_name = cols[2]
         if not _WHOLE_DISK_RE.match(dev_name):
@@ -123,9 +124,10 @@ def parse_proc_diskstats(text: str) -> tuple[int, int]:
         try:
             read_sectors += int(cols[5])
             write_sectors += int(cols[9])
+            io_ms += int(cols[12])
         except ValueError:
             continue
-    return read_sectors, write_sectors
+    return read_sectors, write_sectors, io_ms
 
 
 def parse_nmcli_active_vpn(text: str) -> list[str]:
@@ -158,7 +160,7 @@ class TelemetryCollector:
         self.sys_net_root = sys_net_root
         self._last_cpu: tuple[int, int] | None = None
         self._last_net: tuple[float, dict[str, tuple[int, int]]] | None = None
-        self._last_disk_io: tuple[float, int, int] | None = None
+        self._last_disk_io: tuple[float, int, int, int] | None = None
         self._last_cups: tuple[float, list[str]] | None = None
         self._last_vpn: tuple[float, list[str]] | None = None
 
@@ -269,39 +271,36 @@ class TelemetryCollector:
 
     def read_disk_io_rate(self) -> dict[str, Any]:
         now = time.monotonic()
+        zero = {
+            "read_bps": 0.0,
+            "write_bps": 0.0,
+            "io_bps": 0.0,
+            "io_pct": 0.0,
+            "read_fmt": "0B",
+            "write_fmt": "0B",
+            "io_fmt": "0B",
+        }
         try:
             text = (self.proc_root / "diskstats").read_text(encoding="utf-8")
         except OSError:
-            return {
-                "read_bps": 0.0,
-                "write_bps": 0.0,
-                "io_bps": 0.0,
-                "read_fmt": "0B",
-                "write_fmt": "0B",
-                "io_fmt": "0B",
-            }
-        r_sec, w_sec = parse_proc_diskstats(text)
+            return zero
+        r_sec, w_sec, io_ms = parse_proc_diskstats(text)
         if self._last_disk_io is None:
-            self._last_disk_io = (now, r_sec, w_sec)
-            return {
-                "read_bps": 0.0,
-                "write_bps": 0.0,
-                "io_bps": 0.0,
-                "read_fmt": "0B",
-                "write_fmt": "0B",
-                "io_fmt": "0B",
-            }
-        prev_ts, prev_r, prev_w = self._last_disk_io
+            self._last_disk_io = (now, r_sec, w_sec, io_ms)
+            return zero
+        prev_ts, prev_r, prev_w, prev_io_ms = self._last_disk_io
         dt = max(0.05, now - prev_ts)
-        self._last_disk_io = (now, r_sec, w_sec)
+        self._last_disk_io = (now, r_sec, w_sec, io_ms)
 
         read_bps = max(0, r_sec - prev_r) * 512.0 / dt
         write_bps = max(0, w_sec - prev_w) * 512.0 / dt
         io_bps = read_bps + write_bps
+        io_pct = max(0.0, min(100.0, (max(0, io_ms - prev_io_ms) / (dt * 1000.0)) * 100.0))
         return {
             "read_bps": round(read_bps, 1),
             "write_bps": round(write_bps, 1),
             "io_bps": round(io_bps, 1),
+            "io_pct": round(io_pct, 1),
             "read_fmt": format_rate(read_bps),
             "write_fmt": format_rate(write_bps),
             "io_fmt": format_rate(io_bps),
