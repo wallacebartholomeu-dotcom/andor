@@ -8,7 +8,7 @@ hl.bind(mod .. " + Space",     hl.dsp.exec_cmd("fuzzel"))
 hl.bind(mod .. " + A",         hl.dsp.exec_cmd("sh -c 'gtk-launch antigravity-app >/dev/null 2>&1 || exec /opt/Antigravity/antigravity-app'"))
 hl.bind(mod .. " + P",         hl.dsp.exec_cmd("sh -c 'gtk-launch pycharm-community_pycharm-community >/dev/null 2>&1 || exec /snap/bin/pycharm-community'"))
 hl.bind(mod .. " + T",         hl.dsp.exec_cmd("gtk-launch sdds"))
-hl.bind(mod .. " + R",         hl.dsp.exec_cmd("sh -c 'cd \"$HOME/Dev/python/PycharmProjects/aidra\" && exec .venv/bin/python main.py'"))
+hl.bind(mod .. " + R",         hl.dsp.exec_cmd("sh -c 'cd \"$HOME/Dev/python/bobafett\" && exec .venv/bin/python main.py'"))
 hl.bind(mod .. " + C",         hl.dsp.exec_cmd("google-chrome-stable"))
 hl.bind(mod .. " + F",         hl.dsp.exec_cmd("firefox"))
 hl.bind(mod .. " + E",         hl.dsp.exec_cmd("gnome-text-editor"))
@@ -57,6 +57,7 @@ hl.bind(mod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true })
 
 -- Session controls
 hl.bind("CTRL + ALT + L",      hl.dsp.exec_cmd("andor-lock"))
+hl.bind(mod .. " + Escape",    hl.dsp.exec_cmd("andor-power"))
 hl.bind(mod .. " + SHIFT + R", hl.dsp.exec_cmd("andor-reload"))
 hl.bind(mod .. " + SHIFT + E", hl.dsp.exit())
 
