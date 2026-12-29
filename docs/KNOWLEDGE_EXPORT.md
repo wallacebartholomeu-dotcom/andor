@@ -37,8 +37,8 @@
 1. `install.sh` bloqueia codenames fora de `noble`/`resolute` (22.04 `jammy` não tem Hyprland).
 2. Launchpad pode retornar `503` transitório; `.deb` ficam em `/var/cache/apt/archives`. Contorno usado: copiar os `.deb` faltantes de outra máquina e `apt-get install --no-download`.
 3. `hyprctl` com perfil `laptop-dev` em 3 monitores os coloca lado a lado em `y=0` → mouse não bate com a posição física. Resolve-se com `detect-monitors.sh --apply` (perfil `bridge-3mon`).
-4. `VGA-1` sem EDID cai em `1024x768`; forçar modo (modeline `1920x1080` ou `video=VGA-1:1920x1080@60`). Sintaxe `modeline` aceita por `--verify-config`, **ainda não validada em runtime**.
-5. Mapeamento físico observado: HOLOTABLE=`HDMI-A-1`, BRIDGE=`VGA-1`, DATAPAD=`DVI-D-1` (retrato; testar `transform` 1 vs 3). Teste live pendente: `hyprctl --batch "keyword monitor ..."`.
+4. `VGA-1` sem EDID cai em `1024x768`; **validado em runtime** no `Arquimedes-Corporativo-A` com `modeline 173.00 1920 2048 2248 2576 1080 1083 1088 1120 -hsync +vsync` (1080p nítido).
+5. Mapeamento físico validado ao vivo (`Arquimedes-Corporativo-A`): HOLOTABLE=`HDMI-A-1` (`1080x0`, `transform=0`), BRIDGE=`VGA-1` (`1080x1080`, `transform=0`, modeline 1080p), DATAPAD=`DVI-D-1` (`0x240`, `transform=1`, retrato alinhado pela base).
 6. Rodar testes: `unittest discover` precisa de `PYTHONPATH=.` dentro de `daemon/`.
 7. **GPU híbrida no `almeida-defensor`:** `card0` é `amdgpu` (sem KMS) e `card1` é `i915` (com `eDP-1`). O Aquamarine `0.16.0` **já ignora automaticamente** `card0` e seleciona `card1`. **Nunca** passar `/dev/dri/by-path/pci-0000:00:02.0-card` em `AQ_DRM_DEVICES`, pois o Aquamarine faz split por `:` e corrompe o caminho (se um dia precisar fixar GPU, usar `readlink -f` para `/dev/dri/cardN`).
 8. **`brightnessctl` sem root no Ubuntu 26.04:** instalar com `--no-install-recommends` pula `brightness-udev`, gerando `Permission denied` em `/sys/class/backlight/*/brightness`. Instalar `brightness-udev` e incluir o usuário no grupo `video`.
@@ -64,6 +64,5 @@ Mesmo repositório, novo perfil (não fork), **genérico** (sem fixar resoluçã
 - Grafos de conhecimento avaliados e descartados para o ANDOR (projeto pequeno/determinístico); Markdown versionado é suficiente.
 
 ## 7. Backlog imediato
-1. `feat/pc-final-calibration` (2.1): validar teste live de monitores e incorporar em `detect-monitors.sh` (VGA 1080p, transform do DATAPAD, mapeamento por papel).
-2. `feat/bridge-modes-full` (2.2) e `feat/hud-tactical-polish` (2.3) conforme `PLAN.md`.
-*(Concluído: `feat/laptop-single-profile` — seção 5.)*
+1. `feat/bridge-modes-full` (2.2) e `feat/hud-tactical-polish` (2.3) conforme `PLAN.md`.
+*(Concluídos: `feat/laptop-single-profile` — seção 5; `feat/pc-final-calibration` — Milestone 2.1.)*

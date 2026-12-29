@@ -114,6 +114,47 @@ class TestDetectMonitors(unittest.TestCase):
                 self.assertEqual(verify.returncode, 0, verify.stdout + verify.stderr)
                 self.assertIn("config ok", verify.stdout)
 
+    def test_pc_final_vga_modeline_and_bottom_aligned_datapad(self) -> None:
+        sample_monitors = [
+            {"name": "HDMI-A-1", "width": 1920, "height": 1080, "refreshRate": 60.0, "x": 0, "y": 0, "transform": 0, "disabled": False},
+            {"name": "DVI-D-1", "width": 1920, "height": 1080, "refreshRate": 60.0, "x": 1920, "y": 0, "transform": 0, "disabled": False},
+            {"name": "VGA-1", "width": 1024, "height": 768, "refreshRate": 60.0, "x": 3840, "y": 0, "transform": 0, "disabled": False},
+        ]
+        modeline = "modeline 173.00 1920 2048 2248 2576 1080 1083 1088 1120 -hsync +vsync"
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            mon_json = tmp_path / "monitors.json"
+            out_dir = tmp_path / "andor_cfg"
+            mon_json.write_text(json.dumps(sample_monitors), encoding="utf-8")
+
+            proc = subprocess.run(
+                [
+                    str(DETECT_SCRIPT),
+                    "--non-interactive",
+                    "--from-json", str(mon_json),
+                    "--output-dir", str(out_dir),
+                    "--bridge", "VGA-1",
+                    "--holo", "HDMI-A-1",
+                    "--data", "DVI-D-1",
+                    "--bridge-transform", "0",
+                    "--bridge-mode", modeline,
+                    "--holo-mode", "1920x1080@60",
+                    "--data-mode", "1920x1080@60",
+                    "--data-transform", "1",
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stderr + proc.stdout)
+            lua_text = (out_dir / "monitors.local.lua").read_text(encoding="utf-8")
+            self.assertIn('position = "0x240"', lua_text)
+            self.assertIn('position = "1080x0"', lua_text)
+            self.assertIn('position = "1080x1080"', lua_text)
+            self.assertIn(f'mode = "{modeline}"', lua_text)
+            self.assertIn("transform = 0", lua_text)
+
 
 if __name__ == "__main__":
     unittest.main()
