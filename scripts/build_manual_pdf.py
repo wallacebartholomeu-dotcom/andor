@@ -19,7 +19,7 @@ HTML_DOC = """<!DOCTYPE html>
 <title>ANDOR // Manual de Bolso</title>
 <style>
   @page {
-    size: 112mm 304mm;
+    size: 112mm 310mm;
     margin: 0;
   }
   * {
@@ -38,7 +38,7 @@ HTML_DOC = """<!DOCTYPE html>
   }
   .page {
     width: 112mm;
-    height: 304mm;
+    height: 310mm;
     padding: 4.5mm 4.8mm;
     background: #0B0E14;
     page-break-after: always;
@@ -290,6 +290,7 @@ HTML_DOC = """<!DOCTYPE html>
     <div class="row"><span class="kbd cyan">Super + N</span><span class="desc"><b>Wi-Fi / Rede</b> (nmtui flutuante)</span></div>
     <div class="row"><span class="kbd cyan">Super + Shift + N</span><span class="desc"><b>VPN OpenVPN</b> (ligar/desligar)</span></div>
     <div class="row"><span class="kbd orange">Super + Shift + S</span><span class="desc"><b>Acesso SSH</b> (ativar / desativar)</span></div>
+    <div class="row"><span class="kbd orange">Super + Shift + H</span><span class="desc"><b>Teste HTTP</b> (portas 80 e 8080)</span></div>
     <div class="row"><span class="kbd">Super + Shift + V</span><span class="desc">Histórico do Clipboard (cliphist)</span></div>
   </div>
 
@@ -483,6 +484,7 @@ HTML_DOC = """<!DOCTYPE html>
     <div class="row"><span class="kbd cyan">Super + N</span><span class="desc">Abre menu Wi-Fi flutuante (<b>nmtui</b>)</span></div>
     <div class="row"><span class="kbd cyan">Super + Shift + N</span><span class="desc">Liga/desliga <b>VPN</b> (OpenVPN/WG)</span></div>
     <div class="row"><span class="kbd orange">Super + Shift + S</span><span class="desc">Ativa/desativa <b>SSH</b> (todas as redes)</span></div>
+    <div class="row"><span class="kbd orange">Super + Shift + H</span><span class="desc">Página teste <b>HTTP</b> (portas 80/8080)</span></div>
     <div class="row"><span class="kbd">Clique Esq. em RX/TX</span><span class="desc">Abre nmtui direto pelo HUD</span></div>
     <div class="row"><span class="kbd">Clique Dir. em RX/TX</span><span class="desc">Editor gráfico (IP fixo, DNS, VPN)</span></div>
     <p class="txt" style="margin-top:1.5mm;">No <b>nmtui</b>: escolha <i>Activate a connection</i> → selecione a rede → Enter → senha. Ou via terminal:</p>
