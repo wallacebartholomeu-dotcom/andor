@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# ANDOR — Lightweight Power Menu via fuzzel (Desligar / Reiniciar / Cancelar)
+# Zero idle RAM: invoked on demand via Super+Escape; pressing Esc cancels safely.
+
+set -euo pipefail
+
+choice="$(printf 'Desligar\nReiniciar\nCancelar\n' | fuzzel --dmenu --lines 3 --width 24 --prompt 'POWER > ' || true)"
+
+case "${choice}" in
+  Desligar)
+    exec systemctl poweroff
+    ;;
+  Reiniciar)
+    exec systemctl reboot
+    ;;
+  *)
+    exit 0
+    ;;
+esac

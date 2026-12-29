@@ -140,9 +140,9 @@ class TestAndorDaemonIPC(unittest.IsolatedAsyncioTestCase):
                 await asyncio.sleep(0.05)
                 self.assertIn("dispatch movetoworkspacesilent 1,address:0xdeadbeef", fake_hypr.commands)
 
-                # 7. State persisted on disk
+                # 7. State persisted on disk (synced to 'web' after switching Bridge to WS 2)
                 saved = json.loads(state_path.read_text(encoding="utf-8"))
-                self.assertEqual(saved["mode"], "radar")
+                self.assertEqual(saved["mode"], "web")
                 self.assertTrue(saved["holo_lock"])
             finally:
                 await daemon.stop()
@@ -219,6 +219,37 @@ class TestAndorDaemonIPC(unittest.IsolatedAsyncioTestCase):
                 await fake_hypr.emit_event("openwindow>>deadbeef,4,foot,Terminal")
                 await asyncio.sleep(0.05)
                 self.assertFalse(any("movetoworkspacesilent" in c for c in fake_hypr.commands))
+
+                # 6. Switching to Bridge WS 1/2/3 via Super+1/2/3 or Waybar click syncs mode, border, and state
+                fake_hypr.commands.clear()
+                ws1 = await self._send_daemon(daemon_sock, {"cmd": "ws", "value": 1})
+                self.assertTrue(ws1["ok"])
+                st1 = (await self._send_daemon(daemon_sock, {"cmd": "status"}))["status"]
+                self.assertEqual(st1["mode"], "radar")
+                self.assertEqual(st1["color_hex"], "#D9383A")
+                self.assertIn("keyword general:col.active_border rgba(D9383Aff)", fake_hypr.commands)
+
+                # External workspacev2 event (e.g., clicking WS 2 on Waybar) syncs to DEV FORGE
+                fake_hypr.commands.clear()
+                await fake_hypr.emit_event("workspacev2>>2,2")
+                await asyncio.sleep(0.05)
+                st2 = (await self._send_daemon(daemon_sock, {"cmd": "status"}))["status"]
+                self.assertEqual(st2["mode"], "web")
+                self.assertEqual(st2["color_hex"], "#F59E0B")
+                self.assertIn("keyword general:col.active_border rgba(F59E0Bff)", fake_hypr.commands)
+
+                # Duplicate workspacev2 for same mode does not re-apply border
+                fake_hypr.commands.clear()
+                await fake_hypr.emit_event("workspacev2>>2,2")
+                await asyncio.sleep(0.05)
+                self.assertFalse(any(c.startswith("keyword general:col.active_border") for c in fake_hypr.commands))
+
+                # move_ws to WS 3 does not change active mode
+                fake_hypr.commands.clear()
+                mws3 = await self._send_daemon(daemon_sock, {"cmd": "move_ws", "value": 3})
+                self.assertTrue(mws3["ok"])
+                st_after_move = (await self._send_daemon(daemon_sock, {"cmd": "status"}))["status"]
+                self.assertEqual(st_after_move["mode"], "web")
             finally:
                 await daemon.stop()
                 await fake_hypr.stop()
@@ -319,7 +350,7 @@ class TestAndorDaemonIPC(unittest.IsolatedAsyncioTestCase):
                 await fake_hypr.emit_event("openwindow>>abc5,2,jetbrains-pycharm,PyCharm")
                 await asyncio.sleep(0.05)
                 self.assertEqual(captured.count(("RADAR OPS", "TARIS aberto no WS 1")), 1)
-                self.assertEqual(captured.count(("RADAR OPS", "AIDRA aberto no WS 1")), 1)
+                self.assertEqual(captured.count(("RADAR OPS", "BOBAFETT aberto no WS 1")), 1)
                 self.assertEqual(captured.count(("INTEL", "Chrome aberto no WS 3")), 1)
                 self.assertEqual(captured.count(("INTEL", "Firefox aberto no WS 3")), 1)
                 self.assertNotIn(("DEV FORGE", "PyCharm aberto no WS 2"), captured)
@@ -329,7 +360,7 @@ class TestAndorDaemonIPC(unittest.IsolatedAsyncioTestCase):
                 await fake_hypr.emit_event("workspacev2>>3,3")
                 await fake_hypr.emit_event("openwindow>>abc6,2,antigravity-app,Antigravity")
                 await asyncio.sleep(0.05)
-                self.assertEqual(captured, [("DEV FORGE", "Antigravity aberto no WS 2")])
+                self.assertEqual(captured, [("ANDOR MODE", "INTEL"), ("DEV FORGE", "Antigravity aberto no WS 2")])
 
                 # Closing dialog keeps TARIS active; closing main window allows notifying on next launch
                 captured.clear()

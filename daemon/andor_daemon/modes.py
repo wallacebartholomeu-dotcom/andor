@@ -63,6 +63,7 @@ MODES: dict[str, BridgeMode] = {
 
 DEFAULT_MODE_ID = "intel"
 LOCK_COLOR_HEX = "#F97316"
+BRIDGE_WS_TO_MODE: dict[int, str] = {m.bridge_ws: m.id for m in MODES.values()}
 
 
 @dataclass
