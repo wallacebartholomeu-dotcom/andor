@@ -147,6 +147,8 @@ setup_user_configs() {
   link_with_backup "${REPO_ROOT}/scripts/andor-osd" "${HOME}/.local/bin/andor-osd"
   link_with_backup "${REPO_ROOT}/scripts/andor-power" "${HOME}/.local/bin/andor-power"
   link_with_backup "${REPO_ROOT}/scripts/andor-ssh" "${HOME}/.local/bin/andor-ssh"
+  link_with_backup "${REPO_ROOT}/scripts/andor-http-test" "${HOME}/.local/bin/andor-http-test"
+  link_with_backup "${REPO_ROOT}/scripts/andor-http-test-server" "${HOME}/.local/bin/andor-http-test-server"
   link_with_backup "${REPO_ROOT}/scripts/andor-vpn" "${HOME}/.local/bin/andor-vpn"
   link_with_backup "${REPO_ROOT}/scripts/andor-reload" "${HOME}/.local/bin/andor-reload"
   link_with_backup "${REPO_ROOT}/scripts/check-ram.sh" "${HOME}/.local/bin/andor-check-ram"
