@@ -25,13 +25,14 @@ from andor_daemon.hud import (
     format_hud_mode,
     format_hud_monitors,
     format_hud_net,
+    format_hud_ssh,
     format_hud_sys,
     format_hud_vpn,
 )
 from andor_daemon.telemetry import TelemetryCollector, read_clock
 
 
-HUD_SECTIONS = ("mode", "lock", "monitors", "vpn", "net", "sys", "disk", "cups", "clock")
+HUD_SECTIONS = ("mode", "lock", "monitors", "ssh", "vpn", "net", "sys", "disk", "cups", "clock")
 
 
 def send_request(payload: dict[str, Any], sock_path: Path, timeout: float = 2.0) -> dict[str, Any]:
@@ -111,6 +112,8 @@ def handle_hud(section: str, sock_path: Path) -> int:
         out = format_hud_lock(resp.get("status") or {})
     elif section == "monitors":
         out = format_hud_monitors(resp.get("status") or {})
+    elif section == "ssh":
+        out = format_hud_ssh(resp.get("telemetry") or {})
     elif section == "vpn":
         out = format_hud_vpn(resp.get("telemetry") or {})
     elif section == "net":

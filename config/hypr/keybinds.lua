@@ -14,6 +14,7 @@ hl.bind(mod .. " + F",         hl.dsp.exec_cmd("firefox"))
 hl.bind(mod .. " + E",         hl.dsp.exec_cmd("gnome-text-editor"))
 hl.bind(mod .. " + N",         hl.dsp.exec_cmd("foot --app-id=foot-nmtui --window-size-chars=84x24 -e nmtui"))
 hl.bind(mod .. " + SHIFT + N", hl.dsp.exec_cmd("andor-vpn"))
+hl.bind(mod .. " + SHIFT + S", hl.dsp.exec_cmd("andor-ssh"))
 hl.bind(mod .. " + SHIFT + V", hl.dsp.exec_cmd("sh -c 'cliphist list | fuzzel --dmenu --prompt \"CLIP > \" | cliphist decode | wl-copy'"))
 
 -- Window management

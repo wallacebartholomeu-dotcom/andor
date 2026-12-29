@@ -14,6 +14,7 @@ from andor_daemon.hud import (
     format_hud_mode,
     format_hud_monitors,
     format_hud_net,
+    format_hud_ssh,
     format_hud_sys,
     format_hud_vpn,
 )
@@ -125,6 +126,16 @@ class TestHudFormatters(unittest.TestCase):
         self.assertEqual(vpn_on["class"], "active")
         self.assertTrue(vpn_on["text"].startswith("VPN:"))
         self.assertIn("VPN_CORPORATIVA", vpn_on["tooltip"])
+
+        self.assertIn("custom/ssh", cfg["modules-right"])
+        ssh_off = format_hud_ssh({"ssh": {"active": False, "port": 22, "ips": []}})
+        self.assertEqual(ssh_off["text"], "")
+        self.assertEqual(ssh_off["class"], "empty")
+
+        ssh_on = format_hud_ssh({"ssh": {"active": True, "port": 22, "ips": ["192.168.1.50"]}})
+        self.assertEqual(ssh_on["text"], "SSH")
+        self.assertEqual(ssh_on["class"], "active")
+        self.assertIn("192.168.1.50", ssh_on["tooltip"])
 
 
 if __name__ == "__main__":
