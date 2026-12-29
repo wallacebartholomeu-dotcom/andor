@@ -28,13 +28,27 @@ hl.config({
     },
 })
 
--- Scratchpad special workspace with on-demand foot terminal (Super+grave / Super+Shift+grave)
+-- Scratchpad special workspace with on-demand foot terminal (Super+' / Super+Shift+')
 hl.workspace_rule({
     workspace = "special:scratchpad",
     gaps_in = 4,
     gaps_out = 18,
-    on_created_empty = "foot --app-id=foot-scratchpad",
 })
+
+hl.window_rule({
+    name = "scratchpad-foot",
+    match = { class = "^foot-scratchpad$" },
+    workspace = "special:scratchpad",
+})
+
+if _G.__andor_scratchpad_sub then
+    pcall(function() _G.__andor_scratchpad_sub:unsubscribe() end)
+end
+_G.__andor_scratchpad_sub = hl.on("workspace.created", function(ws)
+    if ws and ws.is_empty and (ws.name == "special:scratchpad" or ws.addressable_name == "special:scratchpad") then
+        hl.exec_cmd("foot --app-id=foot-scratchpad")
+    end
+end)
 
 -- Auto-lock session when closing laptop lid
 hl.bind("switch:on:Lid Switch", hl.dsp.exec_cmd("andor-lock"), { locked = true })
