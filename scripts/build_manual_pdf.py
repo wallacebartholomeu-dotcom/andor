@@ -19,7 +19,7 @@ HTML_DOC = """<!DOCTYPE html>
 <title>ANDOR // Manual de Bolso</title>
 <style>
   @page {
-    size: 112mm 298mm;
+    size: 112mm 304mm;
     margin: 0;
   }
   * {
@@ -38,7 +38,7 @@ HTML_DOC = """<!DOCTYPE html>
   }
   .page {
     width: 112mm;
-    height: 298mm;
+    height: 304mm;
     padding: 4.5mm 4.8mm;
     background: #0B0E14;
     page-break-after: always;
@@ -289,6 +289,7 @@ HTML_DOC = """<!DOCTYPE html>
     <div class="row"><span class="kbd">Super + ' (abaixo Esc)</span><span class="desc"><b>Scratchpad</b> rápido (terminal foot)</span></div>
     <div class="row"><span class="kbd cyan">Super + N</span><span class="desc"><b>Wi-Fi / Rede</b> (nmtui flutuante)</span></div>
     <div class="row"><span class="kbd cyan">Super + Shift + N</span><span class="desc"><b>VPN OpenVPN</b> (ligar/desligar)</span></div>
+    <div class="row"><span class="kbd orange">Super + Shift + S</span><span class="desc"><b>Acesso SSH</b> (ativar / desativar)</span></div>
     <div class="row"><span class="kbd">Super + Shift + V</span><span class="desc">Histórico do Clipboard (cliphist)</span></div>
   </div>
 
@@ -481,6 +482,7 @@ HTML_DOC = """<!DOCTYPE html>
     <div class="card-title">3. CONECTAR E GERENCIAR WI-FI / VPN</div>
     <div class="row"><span class="kbd cyan">Super + N</span><span class="desc">Abre menu Wi-Fi flutuante (<b>nmtui</b>)</span></div>
     <div class="row"><span class="kbd cyan">Super + Shift + N</span><span class="desc">Liga/desliga <b>VPN</b> (OpenVPN/WG)</span></div>
+    <div class="row"><span class="kbd orange">Super + Shift + S</span><span class="desc">Ativa/desativa <b>SSH</b> (todas as redes)</span></div>
     <div class="row"><span class="kbd">Clique Esq. em RX/TX</span><span class="desc">Abre nmtui direto pelo HUD</span></div>
     <div class="row"><span class="kbd">Clique Dir. em RX/TX</span><span class="desc">Editor gráfico (IP fixo, DNS, VPN)</span></div>
     <p class="txt" style="margin-top:1.5mm;">No <b>nmtui</b>: escolha <i>Activate a connection</i> → selecione a rede → Enter → senha. Ou via terminal:</p>
@@ -489,7 +491,7 @@ HTML_DOC = """<!DOCTYPE html>
 
   <div class="card">
     <div class="card-title">4. TELEMETRIA DO HUD SUPERIOR</div>
-    <p class="txt"><b>VPN:</b> verde quando ativa (invisível se desconectada) • <b>RX/TX:</b> rede em tempo real • <b>CPU/RAM:</b> carga %, GiB e % de RAM • <b>DSK:</b> consumo GB + % de atividade I/O (alerta &gt;85%) • <b>BAT:</b> bateria/AC • <b>CUPS:</b> só aparece com fila de impressão ativa.</p>
+    <p class="txt"><b>SSH:</b> laranja quando porta 22 está ativa • <b>VPN:</b> verde quando ativa (ambos invisíveis se desligados) • <b>RX/TX:</b> rede em tempo real • <b>CPU/RAM:</b> carga %, GiB e % de RAM • <b>DSK:</b> consumo GB + % de atividade I/O (alerta &gt;85%) • <b>BAT:</b> bateria/AC • <b>CUPS:</b> só aparece com fila de impressão ativa.</p>
     <div class="code-line">andor-ctl status • andor-ctl telemetry<br>andor-check-ram • andor-reload</div>
   </div>
 

@@ -11,6 +11,7 @@ from andor_daemon.telemetry import (
     parse_proc_diskstats,
     parse_proc_meminfo,
     parse_proc_net_dev,
+    parse_proc_net_tcp_listening_port,
     parse_proc_stat_cpu,
     read_clock,
     read_disk_usage,
@@ -82,6 +83,16 @@ class TestTelemetryParsers(unittest.TestCase):
         )
         r_sec, w_sec, io_ms = parse_proc_diskstats(sample)
         self.assertEqual((r_sec, w_sec, io_ms), (4000, 2000, 1250))
+
+    def test_parse_proc_net_tcp_listening_port(self) -> None:
+        sample = (
+            "  sl  local_address rem_address   st tx_queue rx_queue\n"
+            "   0: 00000000:0016 00000000:0000 0A 00000000:00000000\n"
+            "   1: 0100007F:1F90 00000000:0000 01 00000000:00000000\n"
+        )
+        self.assertTrue(parse_proc_net_tcp_listening_port(sample, 22))
+        self.assertFalse(parse_proc_net_tcp_listening_port(sample, 8080))
+        self.assertFalse(parse_proc_net_tcp_listening_port(sample, 443))
 
 
 if __name__ == "__main__":

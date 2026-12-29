@@ -130,6 +130,20 @@ def parse_proc_diskstats(text: str) -> tuple[int, int, int]:
     return read_sectors, write_sectors, io_ms
 
 
+def parse_proc_net_tcp_listening_port(text: str, port: int) -> bool:
+    """Return True if any socket in /proc/net/tcp{,6} is in LISTEN (0A) state on `port`."""
+    target_hex = f"{port:04X}"
+    for line in text.splitlines()[1:]:
+        cols = line.split()
+        if len(cols) < 4:
+            continue
+        local_addr = cols[1]
+        state = cols[3].upper()
+        if state == "0A" and ":" in local_addr and local_addr.rsplit(":", 1)[1].upper() == target_hex:
+            return True
+    return False
+
+
 def parse_nmcli_active_vpn(text: str) -> list[str]:
     """Parse `nmcli -t -f NAME,TYPE connection show --active` and return active VPN/WireGuard names."""
     names: list[str] = []
@@ -306,6 +320,32 @@ class TelemetryCollector:
             "io_fmt": format_rate(io_bps),
         }
 
+    def read_ssh_status(self) -> dict[str, Any]:
+        active = False
+        for fname in ("tcp", "tcp6"):
+            try:
+                text = (self.proc_root / "net" / fname).read_text(encoding="utf-8")
+                if parse_proc_net_tcp_listening_port(text, 22):
+                    active = True
+                    break
+            except OSError:
+                continue
+        ips: list[str] = []
+        if active:
+            try:
+                proc = subprocess.run(
+                    ["hostname", "-I"],
+                    capture_output=True,
+                    text=True,
+                    timeout=1.0,
+                    check=False,
+                )
+                if proc.returncode == 0:
+                    ips = [tok for tok in proc.stdout.split() if tok]
+            except (OSError, subprocess.SubprocessError):
+                ips = []
+        return {"active": active, "port": 22, "ips": ips}
+
     def snapshot(self) -> dict[str, Any]:
         cups = self.read_cups_jobs()
         vpn_names = self.read_vpn_names()
@@ -317,6 +357,7 @@ class TelemetryCollector:
             "disk": disk,
             "net": self.read_net_rate(),
             "vpn": {"active": bool(vpn_names), "names": vpn_names},
+            "ssh": self.read_ssh_status(),
             "cups": {"count": len(cups), "jobs": cups},
             "clock": read_clock(),
         }

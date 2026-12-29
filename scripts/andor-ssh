@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+# ANDOR — On-Demand SSH Access Controller (all active interfaces/subnets)
+# Zero idle RAM: invoked via Super+Shift+S or clicking the HUD SSH badge.
+# Uses pkexec (mate-polkit) for privilege elevation — no insecure NOPASSWD sudoers required.
+
+set -euo pipefail
+
+notify_ssh() {
+  local title="$1"
+  local body="$2"
+  local urgency="${3:-low}"
+  command -v notify-send >/dev/null 2>&1 || return 0
+  notify-send -u "${urgency}" -t 4000 \
+    -h string:x-canonical-private-synchronous:andor-ssh \
+    "${title}" "${body}" >/dev/null 2>&1 || true
+}
+
+signal_waybar() {
+  pkill -u "$(id -u)" -RTMIN+8 -x waybar 2>/dev/null || true
+}
+
+ssh_is_listening() {
+  systemctl is-active --quiet ssh.socket 2>/dev/null || systemctl is-active --quiet ssh.service 2>/dev/null
+}
+
+status_tag="INATIVO"
+if ssh_is_listening; then
+  status_tag="ATIVO"
+fi
+
+choice="$(
+  printf 'Ativar SSH (liberar todas as redes)\nDesativar SSH (fechar porta 22)\nCancelar\n' \
+    | fuzzel --dmenu --lines 3 --width 38 --prompt "SSH [${status_tag}] > " || true
+)"
+
+case "${choice}" in
+  "Ativar SSH (liberar todas as redes)")
+    if pkexec sh -c '
+      set -eu
+      systemctl start ssh.socket
+      if command -v ufw >/dev/null 2>&1 && ufw status | grep -q "Status: active"; then
+        ufw allow 22/tcp comment "ANDOR-SSH" >/dev/null
+      fi
+    '; then
+      ips="$(hostname -I 2>/dev/null | xargs || echo "verifique ip a")"
+      notify_ssh "ANDOR SSH ATIVO" "Porta 22 liberada em todas as redes\nIPs: ${ips}" "normal"
+    else
+      notify_ssh "ANDOR SSH" "Operação cancelada ou falhou ao ativar SSH." "low"
+    fi
+    ;;
+  "Desativar SSH (fechar porta 22)")
+    if pkexec sh -c '
+      set -eu
+      if command -v ufw >/dev/null 2>&1 && ufw status | grep -q "Status: active"; then
+        while ufw status | grep -Eq "^22/tcp[[:space:]]+ALLOW"; do
+          ufw --force delete allow 22/tcp >/dev/null || break
+        done
+      fi
+      systemctl stop ssh.socket ssh.service || true
+    '; then
+      notify_ssh "ANDOR SSH DESATIVADO" "Serviço parado e porta 22 fechada no firewall."
+    else
+      notify_ssh "ANDOR SSH" "Operação cancelada ou falhou ao desativar SSH." "low"
+    fi
+    ;;
+  *)
+    exit 0
+    ;;
+esac
+
+signal_waybar

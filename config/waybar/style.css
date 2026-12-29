@@ -34,6 +34,7 @@ tooltip label {
 #custom-mode,
 #custom-hololock,
 #custom-monitors,
+#custom-ssh,
 #custom-vpn,
 #custom-net,
 #custom-sys,
@@ -163,6 +164,21 @@ tooltip label {
   color: #0B0E14;
   background-color: #D9383A;
   border-color: #D9383A;
+  font-weight: bold;
+}
+
+/* SSH indicator — strictly invisible when stopped; orange alert when listening */
+#custom-ssh.empty {
+  padding: 0;
+  margin: 0;
+  border: none;
+  background-color: transparent;
+}
+
+#custom-ssh.active {
+  color: #0B0E14;
+  background-color: #F97316;
+  border-color: #F97316;
   font-weight: bold;
 }
 

@@ -139,6 +139,20 @@ def format_hud_vpn(telemetry: dict[str, Any]) -> dict[str, str]:
     }
 
 
+def format_hud_ssh(telemetry: dict[str, Any]) -> dict[str, str]:
+    ssh = telemetry.get("ssh") or {}
+    if not ssh.get("active"):
+        return {"text": "", "class": "empty", "tooltip": ""}
+    port = int(ssh.get("port", 22))
+    ips = [str(ip) for ip in (ssh.get("ips") or []) if str(ip)]
+    ip_lines = "\n".join(f"  {ip}" for ip in ips[:6]) if ips else "  (sem IP ativo)"
+    return {
+        "text": "SSH",
+        "class": "active",
+        "tooltip": f"SSH ativo (porta {port}):\n{ip_lines}\nClick: controlar SSH (Super+Shift+S)",
+    }
+
+
 def format_hud_cups(telemetry: dict[str, Any]) -> dict[str, str]:
     cups = telemetry.get("cups") or {}
     count = int(cups.get("count", 0))
