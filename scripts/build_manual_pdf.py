@@ -493,6 +493,13 @@ HTML_DOC = """<!DOCTYPE html>
     <div class="code-line">andor-ctl status • andor-ctl telemetry<br>andor-check-ram • andor-reload</div>
   </div>
 
+  <div class="card">
+    <div class="card-title">5. TERMINAL NORMAL vs. SCRATCHPAD</div>
+    <p class="txt"><b>Super + Enter:</b> abre um <b>foot</b> novo, preso ao workspace atual (tiling).</p>
+    <p class="txt"><b>Super + ':</b> mostra/esconde o <b>Scratchpad</b> global (camada flutuante persistente acessível de qualquer workspace).</p>
+    <p class="txt"><b>Mover p/ lá:</b> <b>Super + Shift + '</b> • <b>Tirar de lá:</b> abra com <b>Super + '</b>, foque a janela e aperte <b>Super + Shift + 1..9</b>.</p>
+  </div>
+
   <div class="footer-bar">
     <b>ANDOR</b> — Agentic Native Desktop for Operations &amp; Radar • Atualizado para <b>BOBAFETT</b> e operação em <b>1 ou 3 monitores</b>.
   </div>
