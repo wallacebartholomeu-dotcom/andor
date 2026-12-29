@@ -1,0 +1,128 @@
+#!/usr/bin/env python3
+"""ANDOR — Lightweight On-Demand HTTP Connectivity Test Server (ports 80 and 8080).
+
+Zero external dependencies (Python stdlib only). Binds 0.0.0.0 on ports 80 and 8080
+and renders a tactical connectivity confirmation page with host, port, client IP, and UTC time.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime, timezone
+import html
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import signal
+import socket
+import sys
+import threading
+
+
+PORTS = (80, 8080)
+
+
+class AndorTestHandler(BaseHTTPRequestHandler):
+    def log_message(self, format: str, *args: object) -> None:  # noqa: A002
+        return
+
+    def do_GET(self) -> None:  # noqa: N802
+        now_local = datetime.now().astimezone()
+        now_utc = now_local.astimezone(timezone.utc)
+        hostname = html.escape(socket.gethostname())
+        client_ip = html.escape(self.client_address[0])
+        server_port = int(self.server.server_port)  # type: ignore[attr-defined]
+        req_host = html.escape(self.headers.get("Host", f"localhost:{server_port}"))
+        req_path = html.escape(self.path)
+
+        body = f"""<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ANDOR // Teste de Conexão (:{server_port})</title>
+<style>
+  body {{
+    margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+    background: #0B0E14; color: #E6EDF3; font-family: "JetBrains Mono", monospace;
+  }}
+  .card {{
+    background: #151A23; border: 2px solid #06B6D4; padding: 28px 34px; max-width: 520px; width: 92%;
+  }}
+  .badge {{
+    display: inline-block; background: #22C55E; color: #0B0E14; font-weight: 700;
+    padding: 4px 10px; font-size: 13px; letter-spacing: 0.8px; margin-bottom: 14px;
+  }}
+  h1 {{ margin: 0 0 18px 0; font-size: 20px; color: #E6EDF3; }}
+  .row {{
+    display: flex; justify-content: space-between; gap: 16px; padding: 7px 0;
+    border-bottom: 1px dashed #263042; font-size: 13px;
+  }}
+  .row:last-child {{ border-bottom: none; }}
+  .k {{ color: #8B949E; }}
+  .v {{ color: #06B6D4; font-weight: 700; text-align: right; }}
+</style>
+</head>
+<body>
+  <div class="card">
+    <div class="badge">CONEXÃO OK • PORTA {server_port}</div>
+    <h1>ANDOR // Teste de Conectividade</h1>
+    <div class="row"><span class="k">Host</span><span class="v">{hostname}</span></div>
+    <div class="row"><span class="k">Porta acessada</span><span class="v">{server_port}/tcp</span></div>
+    <div class="row"><span class="k">Destino (Host header)</span><span class="v">{req_host}</span></div>
+    <div class="row"><span class="k">Seu IP (Cliente)</span><span class="v">{client_ip}</span></div>
+    <div class="row"><span class="k">Rota</span><span class="v">{req_path}</span></div>
+    <div class="row"><span class="k">Hora Local</span><span class="v">{now_local.strftime("%Y-%m-%d %H:%M:%S")}</span></div>
+    <div class="row"><span class="k">Hora Zulu (UTC)</span><span class="v">{now_utc.strftime("%H:%M:%SZ")}</span></div>
+  </div>
+</body>
+</html>
+""".encode("utf-8")
+
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
+
+class ReusableThreadingHTTPServer(ThreadingHTTPServer):
+    allow_reuse_address = True
+
+
+def main() -> int:
+    servers: list[ReusableThreadingHTTPServer] = []
+    threads: list[threading.Thread] = []
+
+    for port in PORTS:
+        try:
+            srv = ReusableThreadingHTTPServer(("0.0.0.0", port), AndorTestHandler)
+            servers.append(srv)
+            t = threading.Thread(target=srv.serve_forever, name=f"http-{port}", daemon=True)
+            t.start()
+            threads.append(t)
+        except OSError as exc:
+            print(f"[andor-http-test] Warning: could not bind port {port}: {exc}", file=sys.stderr, flush=True)
+
+    if not servers:
+        print("[andor-http-test] Failed to bind any port (80, 8080).", file=sys.stderr, flush=True)
+        return 1
+
+    stop_event = threading.Event()
+
+    def _on_signal(_signum: int, _frame: object) -> None:
+        stop_event.set()
+
+    signal.signal(signal.SIGTERM, _on_signal)
+    signal.signal(signal.SIGINT, _on_signal)
+
+    try:
+        while not stop_event.is_set():
+            stop_event.wait(0.5)
+    finally:
+        for srv in servers:
+            srv.shutdown()
+            srv.server_close()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

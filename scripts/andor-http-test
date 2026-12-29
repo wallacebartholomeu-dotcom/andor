@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+# ANDOR — On-Demand HTTP Connectivity Test Controller (ports 80 and 8080)
+# Zero idle RAM: invoked via Super+Shift+H; uses pkexec (mate-polkit) + transient systemd unit.
+
+set -euo pipefail
+
+UNIT="andor-http-test.service"
+SERVER_BIN="$(readlink -f "${HOME}/.local/bin/andor-http-test-server" 2>/dev/null || printf '%s' "${HOME}/.local/bin/andor-http-test-server")"
+
+notify_http() {
+  local title="$1"
+  local body="$2"
+  local urgency="${3:-low}"
+  command -v notify-send >/dev/null 2>&1 || return 0
+  notify-send -u "${urgency}" -t 5000 \
+    -h string:x-canonical-private-synchronous:andor-http-test \
+    "${title}" "${body}" >/dev/null 2>&1 || true
+}
+
+status_tag="INATIVO"
+if systemctl is-active --quiet "${UNIT}" 2>/dev/null; then
+  status_tag="ATIVO"
+fi
+
+choice="$(
+  printf 'Ativar Página Teste (portas 80 e 8080)\nDesativar Página Teste (fechar 80 e 8080)\nCancelar\n' \
+    | fuzzel --dmenu --lines 3 --width 42 --prompt "HTTP TEST [${status_tag}] > " || true
+)"
+
+case "${choice}" in
+  "Ativar Página Teste (portas 80 e 8080)")
+    if pkexec sh -c '
+      set -eu
+      unit="$1"
+      server_bin="$2"
+      systemctl stop "${unit}" 2>/dev/null || true
+      systemctl reset-failed "${unit}" 2>/dev/null || true
+      systemd-run --unit="${unit}" --description="ANDOR HTTP Connectivity Test (80/8080)" /usr/bin/python3 "${server_bin}"
+      if command -v ufw >/dev/null 2>&1 && ufw status | grep -q "Status: active"; then
+        ufw allow 80/tcp comment "ANDOR-HTTP-TEST" >/dev/null
+        ufw allow 8080/tcp comment "ANDOR-HTTP-TEST" >/dev/null
+      fi
+    ' _ "${UNIT}" "${SERVER_BIN}"; then
+      ip4="$(hostname -I 2>/dev/null | awk '{print $1}')"
+      notify_http "ANDOR HTTP TEST ATIVO" "Portas 80 e 8080 abertas em todas as redes\nhttp://${ip4:-localhost}  |  http://${ip4:-localhost}:8080" "normal"
+    else
+      notify_http "ANDOR HTTP TEST" "Operação cancelada ou falhou ao iniciar." "low"
+    fi
+    ;;
+  "Desativar Página Teste (fechar 80 e 8080)")
+    if pkexec sh -c '
+      set -eu
+      unit="$1"
+      if command -v ufw >/dev/null 2>&1 && ufw status | grep -q "Status: active"; then
+        for port in 80/tcp 8080/tcp; do
+          while ufw status | grep -Eq "^${port}[[:space:]]+ALLOW"; do
+            ufw --force delete allow "${port}" >/dev/null || break
+          done
+        done
+      fi
+      systemctl stop "${unit}" 2>/dev/null || true
+      systemctl reset-failed "${unit}" 2>/dev/null || true
+    ' _ "${UNIT}"; then
+      notify_http "ANDOR HTTP TEST DESATIVADO" "Servidor parado e portas 80 / 8080 fechadas."
+    else
+      notify_http "ANDOR HTTP TEST" "Operação cancelada ou falhou ao desativar." "low"
+    fi
+    ;;
+  *)
+    exit 0
+    ;;
+esac
