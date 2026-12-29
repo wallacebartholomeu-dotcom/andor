@@ -19,8 +19,13 @@ OUT_DIR="${XDG_CONFIG_HOME:-${HOME}/.config}/andor"
 BRIDGE_ARG=""
 HOLO_ARG=""
 DATA_ARG=""
+BRIDGE_TRANSFORM=""
+BRIDGE_MODE="preferred"
+HOLO_MODE="preferred"
+DATA_MODE="preferred"
 DATA_TRANSFORM="1"
 DATA_SCALE="1"
+DATA_ALIGN="bottom"
 TIMESTAMP="$(date +%Y%m%d-%H%M%S)"
 
 usage() {
@@ -34,11 +39,16 @@ Options:
   --non-interactive        Auto-assign roles from geometry or explicit flags without prompts
   --from-json <file>       Read monitor list from JSON file instead of running hyprctl
   --output-dir <dir>       Target directory (default: ~/.config/andor)
-  --bridge <name>          Explicit output name for BRIDGE CONSOLE (bottom, 180 deg)
-  --holo <name>            Explicit output name for HOLOTABLE (top, 0 deg)
+  --bridge <name>          Explicit output name for BRIDGE CONSOLE (bottom primary)
+  --holo <name>            Explicit output name for HOLOTABLE (top landscape)
   --data <name>            Explicit output name for DATAPAD (left portrait)
+  --bridge-transform <0-3> Rotation for BRIDGE CONSOLE (default: keep current transform, usually 0)
+  --bridge-mode <mode>     Mode or modeline for BRIDGE CONSOLE (default: preferred)
+  --holo-mode <mode>       Mode or modeline for HOLOTABLE (default: preferred)
+  --data-mode <mode>       Mode or modeline for DATAPAD (default: preferred)
   --data-transform <1|3>   Portrait rotation for DATAPAD: 1=90 deg (default), 3=270 deg
   --data-scale <num>       Independent Wayland scale for DATAPAD (default: 1)
+  --data-align <bottom|center> Vertical alignment of DATAPAD relative to right stack (default: bottom)
   --apply                  Set ~/.config/andor/profile to 'bridge-3mon' and reload Hyprland
   -h, --help               Show this help message
 EOF
@@ -46,27 +56,35 @@ EOF
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --dry-run)         DRY_RUN=true; shift ;;
-    --non-interactive) NON_INTERACTIVE=true; shift ;;
-    --apply)           APPLY_PROFILE=true; shift ;;
-    --from-json)       FROM_JSON="$2"; shift 2 ;;
-    --output-dir)      OUT_DIR="$2"; shift 2 ;;
-    --bridge)          BRIDGE_ARG="$2"; shift 2 ;;
-    --holo)            HOLO_ARG="$2"; shift 2 ;;
-    --data)            DATA_ARG="$2"; shift 2 ;;
-    --data-transform)  DATA_TRANSFORM="$2"; shift 2 ;;
-    --data-scale)      DATA_SCALE="$2"; shift 2 ;;
-    -h|--help)         usage; exit 0 ;;
-    *)                 printf '[ANDOR][ERR] Unknown option: %s\n' "$1" >&2; usage; exit 1 ;;
+    --dry-run)          DRY_RUN=true; shift ;;
+    --non-interactive)  NON_INTERACTIVE=true; shift ;;
+    --apply)            APPLY_PROFILE=true; shift ;;
+    --from-json)        FROM_JSON="$2"; shift 2 ;;
+    --output-dir)       OUT_DIR="$2"; shift 2 ;;
+    --bridge)           BRIDGE_ARG="$2"; shift 2 ;;
+    --holo)             HOLO_ARG="$2"; shift 2 ;;
+    --data)             DATA_ARG="$2"; shift 2 ;;
+    --bridge-transform) BRIDGE_TRANSFORM="$2"; shift 2 ;;
+    --bridge-mode)      BRIDGE_MODE="$2"; shift 2 ;;
+    --holo-mode)        HOLO_MODE="$2"; shift 2 ;;
+    --data-mode)        DATA_MODE="$2"; shift 2 ;;
+    --data-transform)   DATA_TRANSFORM="$2"; shift 2 ;;
+    --data-scale)       DATA_SCALE="$2"; shift 2 ;;
+    --data-align)       DATA_ALIGN="$2"; shift 2 ;;
+    -h|--help)          usage; exit 0 ;;
+    *)                  printf '[ANDOR][ERR] Unknown option: %s\n' "$1" >&2; usage; exit 1 ;;
   esac
 done
 
 python3 - \
   "${DRY_RUN}" "${NON_INTERACTIVE}" "${APPLY_PROFILE}" "${FROM_JSON}" "${OUT_DIR}" \
-  "${BRIDGE_ARG}" "${HOLO_ARG}" "${DATA_ARG}" "${DATA_TRANSFORM}" "${DATA_SCALE}" "${TIMESTAMP}" <<'PY'
+  "${BRIDGE_ARG}" "${HOLO_ARG}" "${DATA_ARG}" "${BRIDGE_TRANSFORM}" \
+  "${BRIDGE_MODE}" "${HOLO_MODE}" "${DATA_MODE}" \
+  "${DATA_TRANSFORM}" "${DATA_SCALE}" "${DATA_ALIGN}" "${TIMESTAMP}" <<'PY'
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -80,8 +98,13 @@ import sys
     bridge_arg,
     holo_arg,
     data_arg,
+    bridge_transform_s,
+    bridge_mode,
+    holo_mode,
+    data_mode,
     data_transform_s,
     data_scale_s,
+    data_align,
     timestamp,
 ) = sys.argv[1:]
 
@@ -94,6 +117,14 @@ if data_transform_s not in ("1", "3"):
     print(f"[ANDOR][ERR] --data-transform must be 1 (90°) or 3 (270°), got: {data_transform_s}", file=sys.stderr)
     sys.exit(1)
 data_transform = int(data_transform_s)
+
+if bridge_transform_s and bridge_transform_s not in ("0", "1", "2", "3"):
+    print(f"[ANDOR][ERR] --bridge-transform must be 0..3, got: {bridge_transform_s}", file=sys.stderr)
+    sys.exit(1)
+
+if data_align not in ("bottom", "center"):
+    print(f"[ANDOR][ERR] --data-align must be 'bottom' or 'center', got: {data_align}", file=sys.stderr)
+    sys.exit(1)
 
 try:
     data_scale = float(data_scale_s)
@@ -181,22 +212,33 @@ if not non_interactive and sys.stdin.isatty():
             except ValueError:
                 pass
 
-def dims_landscape(mon: dict) -> tuple[int, int]:
+def dims_landscape(mon: dict, mode_str: str = "preferred") -> tuple[int, int]:
+    m_res = re.match(r"^\s*(\d+)x(\d+)", mode_str)
+    if m_res:
+        w, h = int(m_res.group(1)), int(m_res.group(2))
+        return (max(w, h), min(w, h))
+    m_ml = re.match(r"^\s*modeline\s+[\d.]+\s+(\d+)\s+\d+\s+\d+\s+\d+\s+(\d+)", mode_str)
+    if m_ml:
+        w, h = int(m_ml.group(1)), int(m_ml.group(2))
+        return (max(w, h), min(w, h))
     w = int(mon.get("width", 1920))
     h = int(mon.get("height", 1080))
     return (max(w, h), min(w, h))
 
 # Compute aligned coordinates for smooth cursor traversal between DATAPAD and right stack
-holo_w, holo_h = dims_landscape(by_name[holo_name]) if holo_name and holo_name in by_name else (1920, 1080)
-bridge_w, bridge_h = dims_landscape(by_name[bridge_name]) if bridge_name and bridge_name in by_name else (1920, 1080)
+holo_w, holo_h = dims_landscape(by_name[holo_name], holo_mode) if holo_name and holo_name in by_name else (1920, 1080)
+bridge_w, bridge_h = dims_landscape(by_name[bridge_name], bridge_mode) if bridge_name and bridge_name in by_name else (1920, 1080)
 
 if data_name and data_name in by_name:
-    raw_dw, raw_dh = dims_landscape(by_name[data_name])
+    raw_dw, raw_dh = dims_landscape(by_name[data_name], data_mode)
     # Portrait swaps width/height and divides by independent scale
     data_logical_w = round(raw_dh / data_scale)
     data_logical_h = round(raw_dw / data_scale)
     stack_h = (holo_h if holo_name else 0) + bridge_h
-    data_y = max(0, (stack_h - data_logical_h) // 2)
+    if data_align == "bottom":
+        data_y = max(0, stack_h - data_logical_h)
+    else:
+        data_y = max(0, (stack_h - data_logical_h) // 2)
     stack_x = data_logical_w
 else:
     data_y = 0
@@ -215,7 +257,7 @@ if data_name and data_name in by_name:
         "-- DATAPAD (left portrait)",
         "hl.monitor({",
         f'    output = "{data_name}",',
-        '    mode = "preferred",',
+        f"    mode = {json.dumps(data_mode)},",
         f'    position = "0x{data_y}",',
         f"    scale = {data_scale:g},",
         f"    transform = {data_transform},",
@@ -228,7 +270,7 @@ if holo_name and holo_name in by_name:
         "-- HOLOTABLE (top landscape)",
         "hl.monitor({",
         f'    output = "{holo_name}",',
-        '    mode = "preferred",',
+        f"    mode = {json.dumps(holo_mode)},",
         f'    position = "{stack_x}x{holo_y}",',
         "    scale = 1,",
         "    transform = 0,",
@@ -237,12 +279,16 @@ if holo_name and holo_name in by_name:
     ]
 
 if bridge_name and bridge_name in by_name:
-    bridge_transform = 2 if (holo_name or data_name) else 0
+    if bridge_transform_s:
+        bridge_transform = int(bridge_transform_s)
+    else:
+        cur_t = int(by_name[bridge_name].get("transform", 0))
+        bridge_transform = cur_t if cur_t in (0, 1, 2, 3) else 0
     lua_lines += [
         f"-- BRIDGE CONSOLE (bottom primary, transform={bridge_transform})",
         "hl.monitor({",
         f'    output = "{bridge_name}",',
-        '    mode = "preferred",',
+        f"    mode = {json.dumps(bridge_mode)},",
         f'    position = "{stack_x}x{bridge_y}",',
         "    scale = 1,",
         f"    transform = {bridge_transform},",
