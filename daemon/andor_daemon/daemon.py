@@ -13,6 +13,7 @@ from typing import Any
 from .hypr_ipc import HyprIPC, HyprIPCError
 from .hud import NEXT_MODE
 from .modes import (
+    BRIDGE_WS_TO_MODE,
     DEFAULT_MODE_ID,
     HOLO_WS_RANGE,
     LOCK_COLOR_HEX,
@@ -28,7 +29,7 @@ LOG = logging.getLogger("andor-daemon")
 # Window classes routed silently to dedicated mode workspaces (triggers mako toast on first window)
 ROUTED_APPS: dict[str, tuple[str, str]] = {
     "br.mil.decea.icea.python3": ("RADAR OPS", "TARIS"),
-    "chrome-127.0.0.1__-Default": ("RADAR OPS", "AIDRA"),
+    "chrome-127.0.0.1__-Default": ("RADAR OPS", "BOBAFETT"),
     "antigravity-app": ("DEV FORGE", "Antigravity"),
     "jetbrains-pycharm": ("DEV FORGE", "PyCharm"),
     "google-chrome": ("INTEL", "Chrome"),
@@ -279,6 +280,22 @@ class AndorDaemon:
             return False
         return ws_id in HOLO_WS_RANGE and ws_id != self.locked_holo_ws
 
+    async def _sync_mode_for_bridge_ws(self, ws_id: int) -> bool:
+        """Sync active Bridge Mode (border color, HUD label, state, toast) when switching to WS 1/2/3."""
+        target_mode_id = BRIDGE_WS_TO_MODE.get(ws_id)
+        if not target_mode_id or target_mode_id == self.mode_id:
+            return False
+        mode = MODES[target_mode_id]
+        self.mode_id = mode.id
+        try:
+            await self.hypr.set_active_border(mode.border_rgba)
+        except HyprIPCError as exc:
+            LOG.warning("Failed to sync border for WS %s: %s", ws_id, exc)
+        self._save_state()
+        self._signal_waybar()
+        self._notify("ANDOR MODE", mode.label)
+        return True
+
     async def switch_workspace(self, ws_id: int, move_window: bool = False) -> dict[str, Any]:
         if not (1 <= ws_id <= 9):
             return {"ok": False, "error": f"Workspace must be 1..9, got {ws_id}"}
@@ -314,7 +331,13 @@ class AndorDaemon:
         except HyprIPCError as exc:
             return {"ok": False, "error": str(exc)}
 
-        self._signal_waybar()
+        if not move_window:
+            self._active_ws = ws_id
+            synced = await self._sync_mode_for_bridge_ws(ws_id)
+            if not synced:
+                self._signal_waybar()
+        else:
+            self._signal_waybar()
         return {"ok": True, "workspace": ws_id, "action": dispatcher}
 
     def get_status(self) -> dict[str, Any]:
@@ -433,7 +456,9 @@ class AndorDaemon:
             self._active_ws = ws_id
             if self.holo_lock and self.roles.is_multi_monitor() and ws_id in HOLO_WS_RANGE and ws_id != self.locked_holo_ws:
                 await self._enforce_holo_lock_ws(self.roles.holo, ws_id)
-            self._signal_waybar()
+            synced = await self._sync_mode_for_bridge_ws(ws_id)
+            if not synced:
+                self._signal_waybar()
             return
 
         if event_name == "closewindow":
