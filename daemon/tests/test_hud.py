@@ -114,7 +114,7 @@ class TestHudFormatters(unittest.TestCase):
         })
         self.assertEqual(bat_crit["text"], "BAT 22%")
         self.assertEqual(bat_crit["class"], "critical")
-        self.assertIn("<= 24%", bat_crit["tooltip"])
+        self.assertIn("≤ 24%", bat_crit["tooltip"])
         self.assertIn("16%", bat_crit["tooltip"])
 
         bat_chg = format_hud_battery({"battery": {"present": True, "status": "Charging", "capacity": 18, "critical_threshold_pct": 24}})

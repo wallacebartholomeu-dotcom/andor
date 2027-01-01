@@ -187,7 +187,7 @@ def format_hud_battery(telemetry: dict[str, Any]) -> dict[str, str]:
         f"Status:  {status} ({cap}%)",
         f"Power:   {power:.1f}W  |  {volt:.2f}V",
         f"Health:  {health:.1f}%",
-        f"Alert:   vermelho <= {crit}% (adaptativo)",
+        f"Alert:   vermelho ≤ {crit}% (adaptativo)",
     ]
     if last_cutoff is not None:
         lines.append(f"Último corte abrupto: {last_cutoff}%")
