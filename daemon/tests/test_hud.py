@@ -7,6 +7,7 @@ from pathlib import Path
 import unittest
 
 from andor_daemon.hud import (
+    format_hud_battery,
     format_hud_clock,
     format_hud_cups,
     format_hud_disk,
@@ -91,8 +92,35 @@ class TestHudFormatters(unittest.TestCase):
     def test_waybar_config_contains_battery_bat0(self) -> None:
         cfg_path = Path(__file__).resolve().parents[2] / "config" / "waybar" / "config.jsonc"
         cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
-        self.assertIn("battery", cfg["modules-right"])
-        self.assertEqual(cfg["battery"]["bat"], "BAT0")
+        self.assertIn("custom/battery", cfg["modules-right"])
+        self.assertEqual(cfg["custom/battery"]["exec"], "andor-ctl hud battery")
+
+        bat_missing = format_hud_battery({"battery": {"present": False}})
+        self.assertEqual(bat_missing["text"], "")
+        self.assertEqual(bat_missing["class"], "empty")
+
+        bat_crit = format_hud_battery({
+            "battery": {
+                "present": True,
+                "status": "Discharging",
+                "capacity": 22,
+                "critical_threshold_pct": 24,
+                "warning_threshold_pct": 31,
+                "voltage_v": 11.1,
+                "power_w": 9.5,
+                "health_pct": 76.5,
+                "last_cutoff_pct": 16,
+            }
+        })
+        self.assertEqual(bat_crit["text"], "BAT 22%")
+        self.assertEqual(bat_crit["class"], "critical")
+        self.assertIn("<= 24%", bat_crit["tooltip"])
+        self.assertIn("16%", bat_crit["tooltip"])
+
+        bat_chg = format_hud_battery({"battery": {"present": True, "status": "Charging", "capacity": 18, "critical_threshold_pct": 24}})
+        self.assertEqual(bat_chg["text"], "BAT+18%")
+        self.assertEqual(bat_chg["class"], "charging")
+
         self.assertIn("custom/disk", cfg["modules-right"])
         self.assertIn("nmtui", cfg["custom/net"]["on-click"])
         net_hud = format_hud_net({"net": {"rx_fmt": "1K", "tx_fmt": "2K", "rx_bps": 1024, "tx_bps": 2048}})

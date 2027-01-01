@@ -19,7 +19,7 @@
     "custom/net",
     "custom/sys",
     "custom/disk",
-    "battery",
+    "custom/battery",
     "custom/cups",
     "custom/clock"
   ],
@@ -92,19 +92,11 @@
     "interval": 3
   },
 
-  "battery": {
-    "bat": "BAT0",
-    "adapter": "AC",
-    "interval": 15,
-    "states": {
-      "warning": 25,
-      "critical": 15
-    },
-    "format": "BAT {capacity}%",
-    "format-charging": "BAT+{capacity}%",
-    "format-plugged": "AC {capacity}%",
-    "format-full": "BAT {capacity}%",
-    "tooltip-format": "{timeTo}\nPower: {power:.1f}W ({capacity}%)"
+  "custom/battery": {
+    "exec": "andor-ctl hud battery",
+    "return-type": "json",
+    "interval": 10,
+    "signal": 8
   },
 
   "custom/cups": {

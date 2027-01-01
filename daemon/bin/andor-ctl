@@ -17,7 +17,9 @@ if str(DAEMON_ROOT) not in sys.path:
     sys.path.insert(0, str(DAEMON_ROOT))
 
 from andor_daemon.daemon import default_socket_path
+from andor_daemon.diagnostics import read_battery_sysfs
 from andor_daemon.hud import (
+    format_hud_battery,
     format_hud_clock,
     format_hud_cups,
     format_hud_disk,
@@ -32,7 +34,7 @@ from andor_daemon.hud import (
 from andor_daemon.telemetry import TelemetryCollector, read_clock
 
 
-HUD_SECTIONS = ("mode", "lock", "monitors", "ssh", "vpn", "net", "sys", "disk", "cups", "clock")
+HUD_SECTIONS = ("mode", "lock", "monitors", "ssh", "vpn", "net", "sys", "disk", "battery", "cups", "clock")
 
 
 def send_request(payload: dict[str, Any], sock_path: Path, timeout: float = 2.0) -> dict[str, Any]:
@@ -104,7 +106,9 @@ def handle_hud(section: str, sock_path: Path) -> int:
             }
             resp = {"ok": True, "status": fallback_status}
         else:
-            resp = {"ok": True, "telemetry": TelemetryCollector().snapshot()}
+            snap = TelemetryCollector().snapshot()
+            snap["battery"] = read_battery_sysfs()
+            resp = {"ok": True, "telemetry": snap}
 
     if section == "mode":
         out = format_hud_mode(resp.get("status") or {})
@@ -122,6 +126,8 @@ def handle_hud(section: str, sock_path: Path) -> int:
         out = format_hud_sys(resp.get("telemetry") or {})
     elif section == "disk":
         out = format_hud_disk(resp.get("telemetry") or {})
+    elif section == "battery":
+        out = format_hud_battery(resp.get("telemetry") or {})
     elif section == "cups":
         out = format_hud_cups(resp.get("telemetry") or {})
     else:
