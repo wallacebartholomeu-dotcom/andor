@@ -10,6 +10,7 @@ from pathlib import Path
 import signal
 from typing import Any
 
+from .diagnostics import DiagnosticsTracker
 from .hypr_ipc import HyprIPC, HyprIPCError
 from .hud import NEXT_MODE
 from .modes import (
@@ -67,6 +68,7 @@ class AndorDaemon:
         state_path: Path | None = None,
         roles_path: Path | None = None,
         telemetry: TelemetryCollector | None = None,
+        diagnostics: DiagnosticsTracker | None = None,
         notify_enabled: bool = True,
     ) -> None:
         self.hypr = hypr or HyprIPC()
@@ -74,6 +76,7 @@ class AndorDaemon:
         self.state_path = state_path or default_state_path()
         self.roles_path = roles_path or default_roles_path()
         self.telemetry = telemetry or TelemetryCollector()
+        self.diagnostics = diagnostics or DiagnosticsTracker(state_dir=self.state_path.parent)
         self.notify_enabled = notify_enabled
 
         self.mode_id: str = DEFAULT_MODE_ID
@@ -84,6 +87,7 @@ class AndorDaemon:
 
         self._server: asyncio.AbstractServer | None = None
         self._event_task: asyncio.Task[None] | None = None
+        self._diagnostics_task: asyncio.Task[None] | None = None
         self._reverting_lock: bool = False
         self._open_routed_windows: dict[str, set[str]] = {}
         self._active_ws: int | None = None
@@ -393,7 +397,9 @@ class AndorDaemon:
             await self.refresh_monitors()
             return {"ok": True, "status": self.get_status()}
         if cmd == "telemetry":
-            return {"ok": True, "telemetry": self.telemetry.snapshot()}
+            snap = self.telemetry.snapshot()
+            snap["battery"] = self.diagnostics.get_battery_snapshot()
+            return {"ok": True, "telemetry": snap}
         if cmd == "reload_roles":
             await self.refresh_monitors()
             self._save_state()
@@ -530,6 +536,26 @@ class AndorDaemon:
             except Exception as exc:  # pragma: no cover - defensive runtime guard
                 LOG.exception("Error handling Hyprland event %s: %s", event_name, exc)
 
+    async def _diagnostics_loop(self) -> None:
+        """Background battery logger/alert + periodic kernel/DRM diagnostics harvester."""
+        tick = 0
+        while True:
+            try:
+                res = self.diagnostics.poll_battery()
+                alert = res.get("alert")
+                if alert:
+                    title, body, urgency = alert
+                    self._notify(title, body, urgency=urgency)
+                    self._signal_waybar()
+                if tick % 4 == 0:
+                    await asyncio.to_thread(self.diagnostics.poll_kernel_diagnostics)
+                tick += 1
+            except asyncio.CancelledError:
+                raise
+            except Exception as exc:  # pragma: no cover - defensive runtime guard
+                LOG.warning("Diagnostics poll error: %s", exc)
+            await asyncio.sleep(15.0)
+
     async def start(self) -> None:
         self.socket_path.parent.mkdir(parents=True, exist_ok=True)
         self._claim_singleton_pid()
@@ -549,9 +575,19 @@ class AndorDaemon:
         )
         os.chmod(self.socket_path, 0o600)
         self._event_task = asyncio.create_task(self._event_loop())
+        if self.notify_enabled:
+            self._diagnostics_task = asyncio.create_task(self._diagnostics_loop())
         LOG.info("andor-daemon listening on %s (mode=%s)", self.socket_path, self.mode_id)
 
     async def stop(self) -> None:
+        if self._diagnostics_task is not None:
+            self._diagnostics_task.cancel()
+            try:
+                await self._diagnostics_task
+            except asyncio.CancelledError:
+                pass
+            self._diagnostics_task = None
+
         if self._event_task is not None:
             self._event_task.cancel()
             try:
@@ -559,6 +595,8 @@ class AndorDaemon:
             except asyncio.CancelledError:
                 pass
             self._event_task = None
+
+        self.diagnostics.mark_clean_shutdown()
 
         if self._server is not None:
             self._server.close()

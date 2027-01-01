@@ -39,7 +39,7 @@ tooltip label {
 #custom-net,
 #custom-sys,
 #custom-disk,
-#battery,
+#custom-battery,
 #custom-cups,
 #custom-clock {
   background-color: #151A23;
@@ -142,25 +142,32 @@ tooltip label {
   font-weight: bold;
 }
 
-/* Battery (BAT0 — auto-hidden by Waybar on desktops without battery) */
-#battery {
+/* Battery (BAT0 — adaptive critical threshold; hidden on desktops without battery) */
+#custom-battery {
   color: #E6EDF3;
 }
 
-#battery.charging,
-#battery.plugged {
+#custom-battery.empty {
+  padding: 0;
+  margin: 0;
+  border: none;
+  background-color: transparent;
+}
+
+#custom-battery.charging,
+#custom-battery.plugged {
   color: #06B6D4;
   border-color: #06B6D4;
 }
 
-#battery.warning:not(.charging) {
+#custom-battery.warning {
   color: #0B0E14;
   background-color: #F59E0B;
   border-color: #F59E0B;
   font-weight: bold;
 }
 
-#battery.critical:not(.charging) {
+#custom-battery.critical {
   color: #0B0E14;
   background-color: #D9383A;
   border-color: #D9383A;

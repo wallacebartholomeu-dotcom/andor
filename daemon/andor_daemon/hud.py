@@ -153,6 +153,52 @@ def format_hud_ssh(telemetry: dict[str, Any]) -> dict[str, str]:
     }
 
 
+def format_hud_battery(telemetry: dict[str, Any]) -> dict[str, str]:
+    bat = telemetry.get("battery") or {}
+    if not bat.get("present"):
+        return {"text": "", "class": "empty", "tooltip": ""}
+
+    cap = int(bat.get("capacity", 0))
+    status = str(bat.get("status", "Unknown"))
+    status_low = status.lower()
+    crit = int(bat.get("critical_threshold_pct", 20))
+    warn = int(bat.get("warning_threshold_pct", crit + 7))
+    volt = float(bat.get("voltage_v", 0.0))
+    power = float(bat.get("power_w", 0.0))
+    health = float(bat.get("health_pct", 0.0))
+    last_cutoff = bat.get("last_cutoff_pct")
+
+    if status_low == "charging":
+        text = f"BAT+{cap}%"
+        cls = "charging"
+    elif status_low in ("not charging", "full"):
+        text = f"AC {cap}%"
+        cls = "plugged"
+    else:
+        text = f"BAT {cap}%"
+        if cap <= crit:
+            cls = "critical"
+        elif cap <= warn:
+            cls = "warning"
+        else:
+            cls = "normal"
+
+    lines = [
+        f"Status:  {status} ({cap}%)",
+        f"Power:   {power:.1f}W  |  {volt:.2f}V",
+        f"Health:  {health:.1f}%",
+        f"Alert:   vermelho ≤ {crit}% (adaptativo)",
+    ]
+    if last_cutoff is not None:
+        lines.append(f"Último corte abrupto: {last_cutoff}%")
+
+    return {
+        "text": text,
+        "class": cls,
+        "tooltip": "\n".join(lines),
+    }
+
+
 def format_hud_cups(telemetry: dict[str, Any]) -> dict[str, str]:
     cups = telemetry.get("cups") or {}
     count = int(cups.get("count", 0))
